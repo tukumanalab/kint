@@ -1327,7 +1327,7 @@ class AttendanceService:
             alert_count = 0
             unacknowledged_alert_count = 0
             weekly_working_days = 0
-            weekly_working_hours = 0.0
+            weekly_working_minutes = 0
 
             # from_date から to_date まで走査
             curr_date = from_date
@@ -1416,6 +1416,7 @@ class AttendanceService:
 
                 if working_hours < 0:
                     working_hours = 0.0
+                daily_working_minutes = round(working_hours * 60)
 
                 # 時間外労働時間の算出
                 if has_shift and shift_end_utc and calc_check_out:
@@ -1537,7 +1538,9 @@ class AttendanceService:
                                 unacknowledged_alert_count += 1
                     elif rule.target == "daily_working_hours" and is_valid_work:
                         if _evaluate_rule(
-                            working_hours, rule.operator, float(rule.threshold_value)
+                            daily_working_minutes,
+                            rule.operator,
+                            round(float(rule.threshold_value) * 60, 6),
                         ):
                             is_ack = (user.id, curr_date, rule.id) in ack_map
                             daily_alerts.append(
@@ -1557,7 +1560,7 @@ class AttendanceService:
                 # 週間集計
                 if len(day_atts) > 0 and not is_deleted_work:
                     weekly_working_days += 1
-                weekly_working_hours += working_hours
+                weekly_working_minutes += daily_working_minutes
 
                 weekly_alerts = []
                 is_sunday = curr_date.weekday() == 6
@@ -1582,7 +1585,9 @@ class AttendanceService:
                                     unacknowledged_alert_count += 1
                         elif rule.target == "weekly_working_hours":
                             if _evaluate_rule(
-                                weekly_working_hours, rule.operator, float(rule.threshold_value)
+                                weekly_working_minutes,
+                                rule.operator,
+                                round(float(rule.threshold_value) * 60, 6),
                             ):
                                 is_ack = (user.id, curr_date, rule.id) in ack_map
                                 weekly_alerts.append(
@@ -1596,7 +1601,7 @@ class AttendanceService:
                                 if not is_ack:
                                     unacknowledged_alert_count += 1
                     weekly_working_days = 0
-                    weekly_working_hours = 0.0
+                    weekly_working_minutes = 0
 
                 # 1日の中のすべての打刻ペアを時系列順（check_in昇順）に整理して格納
                 sorted_atts = sorted(

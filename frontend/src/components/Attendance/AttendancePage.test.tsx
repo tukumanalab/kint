@@ -588,3 +588,63 @@ describe('AttendancePage - MonthlyCommentPanel', () => {
   });
 });
 
+describe('AttendancePage - WeeklySummary', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(attendanceApi.getAttendanceSummary).mockResolvedValue(mockSummaries);
+    vi.mocked(attendanceApi.listCorrectionRequests).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(attendanceApi.getMonthlyComment).mockResolvedValue(mockEmptyMonthlyComment);
+  });
+
+  it('5分刻みの勤務時間の週次集計が丸め誤差で1分ズレないこと', async () => {
+    const makeDay = (workDate: string, workingHours: number) => ({
+      work_date: workDate,
+      attendance_id: `att-${workDate}`,
+      has_shift: true,
+      is_holiday: false,
+      shift_start: `${workDate}T09:00:00Z`,
+      shift_end: `${workDate}T10:20:00Z`,
+      check_in: `${workDate}T09:00:00Z`,
+      check_out: `${workDate}T10:20:00Z`,
+      calculated_check_in: `${workDate}T09:00:00Z`,
+      calculated_check_out: `${workDate}T10:20:00Z`,
+      working_hours: workingHours,
+      overtime_hours: 0,
+      status: 'normal' as const,
+      source: 'webusb_nfc',
+      is_auto_completed: false,
+      punches: [],
+    });
+
+    vi.mocked(attendanceApi.getMonthlyAttendanceDetail).mockResolvedValue({
+      user_id: 'employee-user',
+      year_month: '2026-06',
+      summary: mockSummaries[0],
+      days: [
+        // 2026-06-01(月)〜06-07(日): 1.33h (1:20) × 3 = 4:00 (float加算だと 3.99 -> 3:59)
+        makeDay('2026-06-01', 1.33),
+        makeDay('2026-06-02', 1.33),
+        makeDay('2026-06-03', 1.33),
+        makeDay('2026-06-07', 0),
+        // 2026-06-08(月)〜06-14(日): 1.17h (1:10) × 3 = 3:30 (float加算だと 3.51 -> 3:31)
+        makeDay('2026-06-08', 1.17),
+        makeDay('2026-06-09', 1.17),
+        makeDay('2026-06-10', 1.17),
+        makeDay('2026-06-14', 0),
+      ],
+      is_locked: false,
+    });
+
+    render(<AttendancePage auth={makeAuth(mockEmployeeUser)} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/日別勤怠詳細/)).toBeInTheDocument();
+    });
+
+    expect(screen.getAllByText('4:00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3:30').length).toBeGreaterThan(0);
+    expect(screen.queryByText('3:59')).not.toBeInTheDocument();
+    expect(screen.queryByText('3:31')).not.toBeInTheDocument();
+  });
+});
+

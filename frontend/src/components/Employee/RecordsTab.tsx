@@ -33,7 +33,7 @@ interface WeekGroup {
   weekStart: string;
   days: DailyAttendanceDetail[];
   workingDays: number;
-  hours: number;
+  minutes: number;
   alerts: AlertResult[];
 }
 
@@ -70,12 +70,12 @@ function groupByWeek(days: DailyAttendanceDetail[]): WeekGroup[] {
     const weekStart = mondayOf(day.work_date);
     let group = groups[groups.length - 1];
     if (!group || group.weekStart !== weekStart) {
-      group = { key: weekStart, weekStart, days: [], workingDays: 0, hours: 0, alerts: [] };
+      group = { key: weekStart, weekStart, days: [], workingDays: 0, minutes: 0, alerts: [] };
       groups.push(group);
     }
     group.days.push(day);
     if (getPunches(day).length > 0) group.workingDays += 1;
-    if (day.working_hours) group.hours += day.working_hours;
+    if (day.working_hours) group.minutes += Math.round(day.working_hours * 60);
     if (day.weekly_alerts && day.weekly_alerts.length > 0) {
       group.alerts.push(...day.weekly_alerts);
     }
@@ -262,7 +262,7 @@ export function RecordsTab({
             <div className="emp-week__head">
               <span className="emp-week__label">{weekLabel(g)}</span>
               <span className="emp-week__total">
-                勤務 {g.workingDays}日{g.hours > 0 && ` ・ ${formatHours(g.hours)}`}
+                勤務 {g.workingDays}日{g.minutes > 0 && ` ・ ${formatHours(g.minutes / 60)}`}
               </span>
             </div>
             {g.alerts.length > 0 && (

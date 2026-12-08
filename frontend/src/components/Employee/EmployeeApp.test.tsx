@@ -304,4 +304,37 @@ describe('EmployeeApp', () => {
 
     expect(auth.logout).toHaveBeenCalledTimes(1);
   });
+
+  it('5分刻みの勤務時間の週次合計が丸め誤差で1分ズレない', async () => {
+    const month = makeMonth('2026-11');
+    // 11/2(月), 3(火), 5(木) に 1:20 (1.33h) × 3 = 4:00 (float単純加算では 3.99 -> 3:59)
+    // 11/9(月), 10(火), 12(木) に 1:10 (1.17h) × 3 = 3:30 (float単純加算では 3.51 -> 3:31)
+    for (const day of month.days) {
+      if (['2026-11-02', '2026-11-03', '2026-11-05'].includes(day.work_date)) {
+        day.working_hours = 1.33;
+      } else if (['2026-11-09', '2026-11-10', '2026-11-12'].includes(day.work_date)) {
+        day.working_hours = 1.17;
+      } else if (['2026-11-06', '2026-11-13'].includes(day.work_date)) {
+        day.has_shift = false;
+        day.attendance_id = null;
+        day.check_in = null;
+        day.check_out = null;
+        day.calculated_check_in = null;
+        day.calculated_check_out = null;
+        day.working_hours = null;
+        day.status = 'off_duty';
+        day.source = null;
+      }
+    }
+    vi.mocked(attendanceApi.getMonthlyAttendanceDetail).mockResolvedValue(month);
+
+    renderApp();
+    await screen.findByText('勤務中です');
+    fireEvent.click(tab('勤怠'));
+
+    expect(await screen.findByText(/勤務 3日 ・ 4:00/)).toBeInTheDocument();
+    expect(screen.getByText(/勤務 3日 ・ 3:30/)).toBeInTheDocument();
+    expect(screen.queryByText(/3:59/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/3:31/)).not.toBeInTheDocument();
+  });
 });
