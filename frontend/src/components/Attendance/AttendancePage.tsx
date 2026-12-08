@@ -1022,7 +1022,7 @@ export function AttendancePage({ auth }: Props) {
 
   const renderDetailDays = (days: DailyAttendanceDetail[]) => {
     let weeklyWorkingDays = 0;
-    let weeklyWorkingHours = 0;
+    let weeklyWorkingMinutes = 0;
     const rows: React.ReactNode[] = [];
 
     days.forEach((day, index) => {
@@ -1031,7 +1031,7 @@ export function AttendancePage({ auth }: Props) {
         weeklyWorkingDays += 1;
       }
       if (day.working_hours) {
-        weeklyWorkingHours += day.working_hours;
+        weeklyWorkingMinutes += Math.round(day.working_hours * 60);
       }
 
       const isAbsence = day.status === 'absence';
@@ -1322,7 +1322,7 @@ export function AttendancePage({ auth }: Props) {
         rows.push(
           <tr key={`weekly-${day.work_date}`} className="att-table__weekly-summary">
             <td colSpan={4} style={{ textAlign: 'right' }}>週次集計:</td>
-            <td>{weeklyWorkingHours > 0 ? formatHours(weeklyWorkingHours) : '-'}</td>
+            <td>{weeklyWorkingMinutes > 0 ? formatHours(weeklyWorkingMinutes / 60) : '-'}</td>
             <td>
               <span className="att-badge att-badge--weekly">
                 勤務: {weeklyWorkingDays}日
@@ -1351,7 +1351,7 @@ export function AttendancePage({ auth }: Props) {
           </tr>
         );
         weeklyWorkingDays = 0;
-        weeklyWorkingHours = 0;
+        weeklyWorkingMinutes = 0;
       }
     });
 
@@ -1360,13 +1360,13 @@ export function AttendancePage({ auth }: Props) {
 
   const renderMobileDetailCards = (days: DailyAttendanceDetail[]) => {
     let weeklyWorkingDays = 0;
-    let weeklyWorkingHours = 0;
+    let weeklyWorkingMinutes = 0;
     const cards: React.ReactNode[] = [];
 
     days.forEach((day, index) => {
       const hasPunch = (day.punches && day.punches.length > 0) || day.check_in !== null;
       if (hasPunch) weeklyWorkingDays += 1;
-      if (day.working_hours) weeklyWorkingHours += day.working_hours;
+      if (day.working_hours) weeklyWorkingMinutes += Math.round(day.working_hours * 60);
 
       const isAbsence = day.status === 'absence';
       const isHighlight = day.is_holiday || !day.has_shift;
@@ -1698,7 +1698,7 @@ export function AttendancePage({ auth }: Props) {
             <span className="att-mobile-weekly-summary__title">📊 週次集計</span>
             <div className="att-mobile-weekly-summary__data">
               <span>勤務: {weeklyWorkingDays}日</span>
-              <span>{weeklyWorkingHours > 0 ? formatHours(weeklyWorkingHours) : '-'}</span>
+              <span>{weeklyWorkingMinutes > 0 ? formatHours(weeklyWorkingMinutes / 60) : '-'}</span>
             </div>
             {day.weekly_alerts && day.weekly_alerts.length > 0 && (
               <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
@@ -1720,7 +1720,7 @@ export function AttendancePage({ auth }: Props) {
           </div>
         );
         weeklyWorkingDays = 0;
-        weeklyWorkingHours = 0;
+        weeklyWorkingMinutes = 0;
       }
     });
 
