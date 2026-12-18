@@ -40,6 +40,15 @@ vi.mock('../../api/working_hours_report', () => ({
     days: [],
     total_actual_work_time_str: '(0:00)',
     total_requested_work_hours: 0,
+    accounting: {
+      hourly_wage: 1280,
+      hours: 0,
+      gross_pay: 0,
+      tax_category: 'monthly_ko',
+      withholding_tax: 0,
+      net_pay: 0,
+      overtime_warning_dates: [],
+    },
   }),
 }));
 

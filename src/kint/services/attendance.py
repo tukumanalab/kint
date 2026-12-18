@@ -57,12 +57,19 @@ from kint.schemas.attendance import (
 )
 from kint.schemas.punch import FacePunchKind, PunchRequest, PunchResponse
 from kint.schemas.working_hours_report import (
+    WorkingHoursReportAccounting,
     WorkingHoursReportDayItem,
     WorkingHoursReportResponse,
     WorkingHoursReportUserInfo,
 )
 from kint.services.calendar_sync import CalendarSyncService
 from kint.services.settings import SettingsService
+from kint.services.withholding_tax import (
+    TaxCategory,
+    calculate_gross_pay,
+    calculate_net_pay,
+    calculate_withholding_tax,
+)
 
 # ユーザーごとの最終打刻完了時刻（取り消しを含む）を一時キャッシュするメモリ辞書。
 # 直後の連続打刻による不適切な出勤（直前に取り消し済みの状態）を防止するために使用される。
@@ -3130,8 +3137,18 @@ class AttendanceService:
         default_content = await settings_svc.get_str("working_report_default_content")
         if not default_content:
             default_content = "青学つくまなラボ 利用者対応"
+        default_hourly_wage = await settings_svc.get_int("working_report_default_hourly_wage")
+        hourly_wage = user.hourly_wage if user.hourly_wage is not None else default_hourly_wage
+        raw_tax_category = user.tax_category or "monthly_ko"
+        tax_category: TaxCategory = (
+            raw_tax_category
+            if raw_tax_category in ("monthly_ko", "monthly_otsu", "daily_hei")
+            else "monthly_ko"
+        )  # type: ignore[assignment]
 
         day_items: list[WorkingHoursReportDayItem] = []
+        overtime_warning_dates: list[str] = []
+        daily_gross_amounts: list[int] = []
         weekdays_jp = ["月", "火", "水", "木", "金", "土", "日"]
 
         JST = timezone(timedelta(hours=9))
@@ -3175,6 +3192,7 @@ class AttendanceService:
                     )
                 )
             else:
+                day_total_mins = 0
                 for p in valid_punches:
                     start_str = format_local_time(p.calculated_check_in)
                     end_str = format_local_time(p.calculated_check_out)
@@ -3187,6 +3205,7 @@ class AttendanceService:
 
                     diff_sec = (p.calculated_check_out - p.calculated_check_in).total_seconds()
                     req_mins = max(0, int(diff_sec // 60) - p.break_minutes)
+                    day_total_mins += req_mins
                     act_h = req_mins // 60
                     act_m = req_mins % 60
                     actual_str = f"{act_h}:{act_m:02d}"
@@ -3206,6 +3225,14 @@ class AttendanceService:
                             remarks=p.remarks,
                         )
                     )
+                if day_total_mins > 420:
+                    overtime_warning_dates.append(
+                        f"{day_label} ({day_total_mins // 60}:{day_total_mins % 60:02d})"
+                    )
+                if day_total_mins > 0:
+                    daily_gross_amounts.append(
+                        calculate_gross_pay(hourly_wage, round(day_total_mins / 60.0, 4))
+                    )
 
         # Web画面の月次勤務サマリーと完全一致させるため、共通サマリー集計値を使用
         tot_act_mins = int(round(summary.total_working_hours * 60.0))
@@ -3213,6 +3240,21 @@ class AttendanceService:
         tot_act_m = tot_act_mins % 60
         total_actual_work_time_str = f"({tot_act_h}:{tot_act_m:02d})"
         total_requested_work_hours = summary.total_requested_hours
+
+        gross_pay = calculate_gross_pay(hourly_wage, total_requested_work_hours)
+        withholding_tax = calculate_withholding_tax(
+            gross_pay, tax_category, daily_gross_amounts=daily_gross_amounts
+        )
+        net_pay = calculate_net_pay(gross_pay, withholding_tax)
+        accounting = WorkingHoursReportAccounting(
+            hourly_wage=hourly_wage,
+            hours=total_requested_work_hours,
+            gross_pay=gross_pay,
+            tax_category=tax_category,
+            withholding_tax=withholding_tax,
+            net_pay=net_pay,
+            overtime_warning_dates=overtime_warning_dates,
+        )
 
         user_info = WorkingHoursReportUserInfo(
             user_id=user.id,
@@ -3233,4 +3275,5 @@ class AttendanceService:
             days=day_items,
             total_actual_work_time_str=total_actual_work_time_str,
             total_requested_work_hours=total_requested_work_hours,
+            accounting=accounting,
         )

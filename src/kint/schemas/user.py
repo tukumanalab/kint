@@ -4,7 +4,9 @@ import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
+TaxCategory = Literal["monthly_ko", "monthly_otsu", "daily_hei"]
 
 
 class MeCardRegistrationRequest(BaseModel):
@@ -55,6 +57,8 @@ class UserCreateRequest(BaseModel):
     name_kana: str | None = None
     department: str | None = None
     worker_id: str | None = None
+    hourly_wage: int | None = Field(default=None, ge=0, le=100000)
+    tax_category: TaxCategory = "monthly_ko"
     email: EmailStr
     role: Literal["admin", "employee"]
 
@@ -112,6 +116,8 @@ class UserPatchRequest(BaseModel):
     name_kana: str | None = None
     department: str | None = None
     worker_id: str | None = None
+    hourly_wage: int | None = Field(default=None, ge=0, le=100000)
+    tax_category: TaxCategory | None = None
     email: EmailStr | None = None
     role: Literal["admin", "employee"] | None = None
     is_active: bool | None = None
@@ -150,18 +156,22 @@ class UserPatchRequest(BaseModel):
     @model_validator(mode="after")
     def at_least_one_field(self) -> "UserPatchRequest":
         """更新フィールドが 1 つ以上あることを検証する。"""
-        if all(
-            v is None
-            for v in (
-                self.name,
-                self.full_name,
-                self.name_kana,
-                self.department,
-                self.worker_id,
-                self.email,
-                self.role,
-                self.is_active,
+        if (
+            all(
+                v is None
+                for v in (
+                    self.name,
+                    self.full_name,
+                    self.name_kana,
+                    self.department,
+                    self.worker_id,
+                    self.tax_category,
+                    self.email,
+                    self.role,
+                    self.is_active,
+                )
             )
+            and "hourly_wage" not in self.model_fields_set
         ):
             raise ValueError("更新するフィールドを 1 つ以上指定してください")
         return self
@@ -176,6 +186,8 @@ class UserResponse(BaseModel):
     name_kana: str | None = None
     department: str | None = None
     worker_id: str | None = None
+    hourly_wage: int | None = None
+    tax_category: TaxCategory = "monthly_ko"
     email: str
     role: Literal["admin", "employee"]
     is_active: bool

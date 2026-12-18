@@ -629,6 +629,12 @@ sequenceDiagram
 2. **報告書データへの自動反映**:
    - `GET /api/v1/attendance/working-hours-report` の取得時、各対象日の `valid_punches` の `remarks` を抽出して `WorkingHoursReportDayItem.remarks` に設定。
    - フロントエンドの報告書プレビューモーダル (`WorkingHoursReportModal.tsx`) で各日の備考初期値として自動表示される。
+3. **経理課使用欄の自動計算 (`accounting`)**:
+   - 単価: ユーザー個別の `hourly_wage` が設定されていればその値、未設定時はシステム設定 `working_report_default_hourly_wage`（初期値 `1280` 円）を適用。
+   - 支給額 (`gross_pay`): `単価 × total_requested_work_hours`（1円未満は四捨五入・50銭以上切上げ）。
+   - 源泉所得税額 (`withholding_tax`): ユーザーの `tax_category`（`monthly_ko` / `monthly_otsu` / `daily_hei`）に基づき、令和8年分（2026年〜）国税庁 給与所得の源泉徴収税額表（扶養0人基準・電算機計算の特例）で算出（`daily_hei` は日別支給額ごとに計算して合算）。
+   - 差引支給額 (`net_pay`): `max(0, gross_pay - withholding_tax)`。
+   - 7時間超警告 (`overtime_warning_dates`): 1日の実働合計が 420 分（7時間）を超える日がある場合、該当日ラベル一覧を返し、プレビュー画面上で経理課への事前連絡を促す注意バナー（印刷非表示）を表示する。
 
 ---
 

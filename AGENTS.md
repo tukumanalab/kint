@@ -226,7 +226,7 @@ cp .env.example .env
 
 ## データモデル概要
 
-- **User**: 管理者・従業員 (role, name, email, password_hash, google_calendar_id)
+- **User**: 管理者・従業員 (role, name, email, password_hash, google_calendar_id, hourly_wage, tax_category)
 - **Card**: NFCカード (card_idm, user_id, is_active) — FeliCa IDm で識別
 - **Attendance**: 出退勤記録 (user_id, check_in, check_out, date, card_idm, check_in_face_distance, check_out_face_distance)
 - **Shift**: シフト情報 (user_id, date, start_time, end_time, google_event_id)

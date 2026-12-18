@@ -2,8 +2,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UserManagementPage } from './UserManagementPage';
 import * as userApi from '../../api/user';
+import * as settingsApi from '../../api/settings';
 import type { UseAuth } from '../../hooks/useAuth';
 import type { UserResponse } from '../../types/user';
+import type { SystemSettings } from '../../types/settings';
 
 const mockToken = 'test-token';
 
@@ -64,6 +66,9 @@ function makeAuth(overrides: Partial<UseAuth> = {}): UseAuth {
 describe('UserManagementPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(settingsApi, 'getSettings').mockResolvedValue({
+      working_report_default_hourly_wage: 1280,
+    } as SystemSettings);
     HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
     });
@@ -127,13 +132,17 @@ describe('UserManagementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => {
-      expect(userApi.createUser).toHaveBeenCalledWith(mockToken, {
-        id: 'new@example.com',
-        name: 'new',
-        full_name: '新規 ユーザー',
-        email: 'new@example.com',
-        role: 'employee',
-      });
+      expect(userApi.createUser).toHaveBeenCalledWith(
+        mockToken,
+        expect.objectContaining({
+          id: 'new@example.com',
+          name: 'new',
+          full_name: '新規 ユーザー',
+          email: 'new@example.com',
+          role: 'employee',
+          tax_category: 'monthly_ko',
+        }),
+      );
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getByText('新規 ユーザー')).toBeInTheDocument();
     });
@@ -295,5 +304,35 @@ describe('UserManagementPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('ユーザー管理画面 使い方ガイド')).toBeNull();
     });
+  });
+
+  it('時給単価が空欄のときデフォルト単価を表示し、上下ボタンでデフォルト値から変更開始する', async () => {
+    vi.spyOn(settingsApi, 'getSettings').mockResolvedValue({
+      working_report_default_hourly_wage: 1350,
+    } as SystemSettings);
+    vi.spyOn(userApi, 'getUsers').mockResolvedValue({ users: [mockEmployeeUser] });
+
+    render(<UserManagementPage auth={makeAuth()} />);
+    await waitFor(() => screen.getByText('山田 太郎'));
+
+    // デフォルト単価が反映されるのを待ってから編集モーダルを開く
+    await waitFor(() => {
+      expect(settingsApi.getSettings).toHaveBeenCalled();
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: '編集' })[0]);
+
+    const wageInput = screen.getByLabelText('時給単価（円・任意）') as HTMLInputElement;
+    expect(wageInput.value).toBe('');
+    expect(wageInput.placeholder).toBe('1350');
+    expect(screen.getByText(/1,350円/)).toBeInTheDocument();
+
+    // 空欄から ▲ で 1351 になる
+    fireEvent.click(screen.getByRole('button', { name: '時給単価を増やす' }));
+    expect(wageInput.value).toBe('1351');
+
+    // 空欄に戻してから ▼ で 1349 になる
+    fireEvent.change(wageInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '時給単価を減らす' }));
+    expect(wageInput.value).toBe('1349');
   });
 });

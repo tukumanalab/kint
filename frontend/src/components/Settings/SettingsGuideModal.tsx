@@ -244,6 +244,15 @@ export function SettingsGuideModal({ onClose }: SettingsGuideModalProps) {
                 </p>
 
                 <h4 style={{ fontSize: '1rem', fontWeight: '600', color: '#1e293b', margin: '1rem 0 0.25rem 0' }}>
+                  報告書デフォルト単価（時給） (working_report_default_hourly_wage)
+                </h4>
+                <p style={{ fontSize: '0.9rem', margin: '0 0 1rem 0' }}>
+                  勤務時間報告書の「経理課使用欄」で支給額・源泉所得税額を自動計算する際のデフォルト時給（初期設定: 1280円）です。ユーザー管理で個別単価を設定した場合は、その単価が優先されます。
+                  <br />
+                  <span style={{ color: '#dc2626', fontWeight: '500' }}>⚠️ 制限: 0〜100000の整数。</span>
+                </p>
+
+                <h4 style={{ fontSize: '1rem', fontWeight: '600', color: '#1e293b', margin: '1rem 0 0.25rem 0' }}>
                   シフト開始前打刻の許容時間 (shift_checkin_early_minutes)
                 </h4>
                 <p style={{ fontSize: '0.9rem', margin: '0 0 1rem 0' }}>

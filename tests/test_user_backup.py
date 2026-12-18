@@ -51,6 +51,8 @@ class TestUserBackup:
             full_name="Emp One",
             email="emp1@example.com",
             role="employee",
+            hourly_wage=1450,
+            tax_category="daily_hei",
         )
         card1 = Card(
             id=str(uuid.uuid4()),
@@ -74,6 +76,8 @@ class TestUserBackup:
         emp_export = next(u for u in export_data if u["id"] == "emp1")
         assert emp_export["name"] == "従業員1"
         assert emp_export["email"] == "emp1@example.com"
+        assert emp_export["hourly_wage"] == 1450
+        assert emp_export["tax_category"] == "daily_hei"
         assert len(emp_export["cards"]) == 1
         assert emp_export["cards"][0]["card_idm"] == "0123456789abcdef"
 
@@ -95,6 +99,8 @@ class TestUserBackup:
                 "full_name": "Emp One Modified",
                 "email": "emp1@example.com",
                 "role": "employee",
+                "hourly_wage": 1600,
+                "tax_category": "monthly_otsu",
                 "is_active": True,
                 "cards": [{"card_idm": "fedcba9876543210", "name": "Pasmo", "is_active": True}],
             },
@@ -129,6 +135,8 @@ class TestUserBackup:
         )
         u1 = res_emp1.scalar_one()
         assert u1.name == "従業員1改"
+        assert u1.hourly_wage == 1600
+        assert u1.tax_category == "monthly_otsu"
         assert len(u1.cards) == 1
         assert u1.cards[0].card_idm == "fedcba9876543210"
         assert u1.cards[0].name == "Pasmo"

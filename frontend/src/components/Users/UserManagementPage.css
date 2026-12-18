@@ -444,3 +444,53 @@
   }
 }
 
+/* 時給単価ステッパー */
+.wage-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.wage-stepper__input {
+  flex: 1;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.wage-stepper__input::-webkit-inner-spin-button,
+.wage-stepper__input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.wage-stepper__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wage-stepper__btn {
+  flex: 1;
+  width: 28px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 0.65rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wage-stepper__btn:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.wage-stepper__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+

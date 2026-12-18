@@ -23,6 +23,8 @@ class UserBackupSchema(BaseModel):
     name_kana: str | None = None
     department: str | None = None
     worker_id: str | None = None
+    hourly_wage: int | None = None
+    tax_category: Literal["monthly_ko", "monthly_otsu", "daily_hei"] = "monthly_ko"
     email: str
     google_sub: str | None = None
     role: Literal["admin", "employee"]

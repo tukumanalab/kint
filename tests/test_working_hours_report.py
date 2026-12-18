@@ -431,3 +431,94 @@ async def test_working_hours_report_with_remarks(session: AsyncSession):
 
     day5 = [d for d in report.days if d.date == date(2026, 7, 5)][0]
     assert day5.remarks == "直行直帰のため事前申請済"
+
+
+@pytest.mark.asyncio
+async def test_working_hours_report_accounting_and_overtime_warning(session: AsyncSession):
+    """経理課使用欄（デフォルト単価・個別単価・税区分・7時間超警告）を検証する。"""
+    from datetime import UTC
+
+    # 1. デフォルト単価 (1280円) + 月甲 (<105,000 -> 税額0) + 1日7時間超の複数打刻日
+    emp_default = User(
+        id="user-acc-default",
+        name="acc1",
+        full_name="会計 デフォルト",
+        email="acc1@example.com",
+        role="employee",
+    )
+    # 2. 個別単価 (2000円) + 月乙 (105,000円未満は 3.063% 切捨て)
+    emp_custom = User(
+        id="user-acc-custom",
+        name="acc2",
+        full_name="会計 個別",
+        email="acc2@example.com",
+        role="employee",
+        hourly_wage=2000,
+        tax_category="monthly_otsu",
+    )
+    session.add_all([emp_default, emp_custom])
+    await session.commit()
+
+    # 7/2 に午前4時間 + 午後3.5時間 = 7.5時間（450分 > 420分）で7時間超警告対象
+    session.add_all(
+        [
+            Attendance(
+                id="att-acc-1",
+                user_id="user-acc-default",
+                work_date=date(2026, 7, 2),
+                check_in=datetime(2026, 7, 2, 0, 0, 0, tzinfo=UTC),
+                check_out=datetime(2026, 7, 2, 4, 0, 0, tzinfo=UTC),
+                work_start=datetime(2026, 7, 2, 0, 0, 0, tzinfo=UTC),
+                work_end=datetime(2026, 7, 2, 4, 0, 0, tzinfo=UTC),
+                break_minutes=0,
+                source="webusb_nfc",
+            ),
+            Attendance(
+                id="att-acc-2",
+                user_id="user-acc-default",
+                work_date=date(2026, 7, 2),
+                check_in=datetime(2026, 7, 2, 5, 0, 0, tzinfo=UTC),
+                check_out=datetime(2026, 7, 2, 8, 30, 0, tzinfo=UTC),
+                work_start=datetime(2026, 7, 2, 5, 0, 0, tzinfo=UTC),
+                work_end=datetime(2026, 7, 2, 8, 30, 0, tzinfo=UTC),
+                break_minutes=0,
+                source="webusb_nfc",
+            ),
+            # emp_custom: 5時間 (2000 * 5.0 = 10000円, 乙欄 10000 * 0.03063 = 306円)
+            Attendance(
+                id="att-acc-3",
+                user_id="user-acc-custom",
+                work_date=date(2026, 7, 3),
+                check_in=datetime(2026, 7, 3, 4, 0, 0, tzinfo=UTC),
+                check_out=datetime(2026, 7, 3, 9, 0, 0, tzinfo=UTC),
+                work_start=datetime(2026, 7, 3, 4, 0, 0, tzinfo=UTC),
+                work_end=datetime(2026, 7, 3, 9, 0, 0, tzinfo=UTC),
+                break_minutes=0,
+                source="webusb_nfc",
+            ),
+        ]
+    )
+    await session.commit()
+
+    service = AttendanceService(session)
+    rpt1 = await service.get_working_hours_report_data(
+        year_month="2026-07", user_id="user-acc-default"
+    )
+    assert rpt1.accounting.hourly_wage == 1280
+    assert rpt1.accounting.hours == 7.5
+    assert rpt1.accounting.gross_pay == 9600
+    assert rpt1.accounting.tax_category == "monthly_ko"
+    assert rpt1.accounting.withholding_tax == 0
+    assert rpt1.accounting.net_pay == 9600
+    assert rpt1.accounting.overtime_warning_dates == ["2(木) (7:30)"]
+
+    rpt2 = await service.get_working_hours_report_data(
+        year_month="2026-07", user_id="user-acc-custom"
+    )
+    assert rpt2.accounting.hourly_wage == 2000
+    assert rpt2.accounting.hours == 5.0
+    assert rpt2.accounting.gross_pay == 10000
+    assert rpt2.accounting.tax_category == "monthly_otsu"
+    assert rpt2.accounting.withholding_tax == 306
+    assert rpt2.accounting.net_pay == 9694
+    assert rpt2.accounting.overtime_warning_dates == []

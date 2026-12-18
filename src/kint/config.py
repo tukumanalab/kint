@@ -56,6 +56,7 @@ class Settings(BaseSettings):
         '{"id": "default-6", "target": "weekly_working_hours", "operator": ">", "threshold_value": 18.0, "message": "要確認：たくさん働いています"}]'
     )
     working_report_default_content: str = "青学つくまなラボ 利用者対応"
+    working_report_default_hourly_wage: int = 1280
     # 顔認証打刻設定
     face_punch_enabled: bool = False
     face_match_threshold: float = 0.40
