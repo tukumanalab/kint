@@ -1,10 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWorkingHoursReport } from '../../api/working_hours_report';
 import type {
   WorkingHoursReportResponse,
   WorkingHoursReportDayItem,
 } from '../../types/working_hours_report';
+import type { TaxCategory } from '../../types/user';
+import {
+  calculateGrossPay,
+  calculateNetPay,
+  calculateWithholdingTax,
+} from '../../utils/withholdingTax';
 import './WorkingHoursReportModal.css';
+
+function parseNonNegativeInt(raw: string): number {
+  const trimmed = raw.trim().replace(/,/g, '');
+  if (trimmed === '') return 0;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.floor(n);
+}
 
 interface Props {
   token: string;
@@ -23,6 +37,11 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
   // 一括変更用勤務内容
   const [bulkWorkContent, setBulkWorkContent] = useState('');
 
+  // 経理課使用欄の一時編集 state
+  const [hourlyWageStr, setHourlyWageStr] = useState('');
+  const [taxCategory, setTaxCategory] = useState<TaxCategory>('monthly_ko');
+  const [requestNo, setRequestNo] = useState('');
+
   useEffect(() => {
     let ignore = false;
     fetchWorkingHoursReport(token, yearMonth, userId)
@@ -30,6 +49,9 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
         if (!ignore) {
           setReport(data);
           setDays(data.days);
+          setHourlyWageStr(String(data.accounting.hourly_wage));
+          setTaxCategory(data.accounting.tax_category);
+          setRequestNo('');
         }
       })
       .catch((err) => {
@@ -66,14 +88,46 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
     );
   }
 
+  const dailyHoursByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of days) {
+      if (item.requested_work_hours > 0) {
+        map.set(item.date, (map.get(item.date) ?? 0) + item.requested_work_hours);
+      }
+    }
+    return Array.from(map.values());
+  }, [days]);
+
+  const parsedHourlyWage = parseNonNegativeInt(hourlyWageStr);
+  const requestedHours = report ? report.accounting.hours : 0;
+  const grossPay = calculateGrossPay(parsedHourlyWage, requestedHours);
+  const dailyGrossAmounts = dailyHoursByDate.map((h) => calculateGrossPay(parsedHourlyWage, h));
+  const withholdingTax = calculateWithholdingTax(grossPay, taxCategory, dailyGrossAmounts);
+  const netPay = calculateNetPay(grossPay, withholdingTax);
+
+  function handleHourlyWageChange(value: string) {
+    setHourlyWageStr(value);
+  }
+
+  function handleTaxCategoryChange(nextCategory: TaxCategory) {
+    setTaxCategory(nextCategory);
+  }
+
   function handlePrint() {
     const sheetEl = sheetRef.current;
     if (!sheetEl) return;
 
     // input 要素の値を print-text span に同期してからクローン
     sheetEl.querySelectorAll('.print-text').forEach((span) => {
+      if ((span as HTMLElement).dataset.formattedPrint === 'true') {
+        return;
+      }
       const input = span.previousElementSibling as HTMLInputElement | null;
-      if (input && input.classList.contains('report-table-input')) {
+      if (
+        input &&
+        (input.classList.contains('report-table-input') ||
+          input.classList.contains('accounting-input'))
+      ) {
         span.textContent = input.value || '';
       }
     });
@@ -121,7 +175,8 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
 ${stylesheets}
 
 /* 印刷用の input 非表示＆ print-text 表示 */
-.report-table-input { display: none !important; }
+.no-print { display: none !important; }
+.report-table-input, .accounting-input { display: none !important; }
 .print-text { display: inline !important; }
 
 /* A4 1枚固定 */
@@ -222,6 +277,15 @@ ${sheetEl.outerHTML}
             </button>
           </div>
         </div>
+
+        {/* 1日実働7時間超の警告バナー（印刷時は非表示） */}
+        {report.accounting.overtime_warning_dates.length > 0 && (
+          <div className="report-overtime-warning no-print" role="alert">
+            ⚠ 1日の実働時間が7時間を超える勤務日があります（
+            {report.accounting.overtime_warning_dates.join('、')}
+            ）。規定により超過勤務手当（時給×1.25）の対象となる可能性があるため、執行依頼書を起票する前に経理課へご連絡ください。
+          </div>
+        )}
 
         {/* 帳票本体（印刷対象） */}
         <div className="working-report-sheet" ref={sheetRef}>
@@ -359,15 +423,82 @@ ${sheetEl.outerHTML}
             <div className="accounting-title">以下、経理課使用欄</div>
             <div className="accounting-grid">
               <div className="accounting-row">
-                <span>単価＠ __________________ 円 × 時間数 __________________ ｈ ＝ __________________ 円</span>
-                <span className="tax-type">税区分  月甲  月乙  日丙</span>
+                <span className="accounting-formula">
+                  単価＠
+                  <span className="accounting-field accounting-field--wage">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="単価"
+                      className="accounting-input"
+                      value={hourlyWageStr}
+                      onChange={(e) => handleHourlyWageChange(e.target.value)}
+                    />
+                    <span className="print-text" data-formatted-print="true">
+                      {parsedHourlyWage.toLocaleString('ja-JP')}
+                    </span>
+                  </span>
+                  円 × 時間数
+                  <span className="accounting-field accounting-field--hours" data-testid="accounting-hours">
+                    {requestedHours.toFixed(1)}
+                  </span>
+                  ｈ ＝
+                  <span className="accounting-field accounting-field--gross" data-testid="accounting-gross-pay">
+                    {grossPay.toLocaleString('ja-JP')}
+                  </span>
+                  円
+                </span>
+                <span className="tax-type">
+                  <span className="tax-type-label">税区分</span>
+                  {(
+                    [
+                      ['monthly_ko', '月甲'],
+                      ['monthly_otsu', '月乙'],
+                      ['daily_hei', '日丙'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={taxCategory === key}
+                      className={`tax-option ${taxCategory === key ? 'tax-option--selected' : ''}`}
+                      onClick={() => handleTaxCategoryChange(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
               </div>
               <div className="accounting-row accounting-row--aligned">
-                <span className="aligned-tax">源泉所得税額 __________________ 円</span>
+                <span className="aligned-tax">
+                  源泉所得税額
+                  <span className="accounting-field accounting-field--tax" data-testid="accounting-withholding-tax">
+                    {withholdingTax.toLocaleString('ja-JP')}
+                  </span>
+                  円
+                </span>
               </div>
               <div className="accounting-row accounting-row--aligned">
-                <span className="aligned-pay">差引支給額 __________________ 円</span>
-                <span className="request-no">執行依頼書№ ___________________________</span>
+                <span className="aligned-pay">
+                  差引支給額
+                  <span className="accounting-field accounting-field--net" data-testid="accounting-net-pay">
+                    {netPay.toLocaleString('ja-JP')}
+                  </span>
+                  円
+                </span>
+                <span className="request-no">
+                  執行依頼書№
+                  <span className="accounting-field accounting-field--reqno">
+                    <input
+                      type="text"
+                      aria-label="執行依頼書№"
+                      className="accounting-input accounting-input--text"
+                      value={requestNo}
+                      onChange={(e) => setRequestNo(e.target.value)}
+                    />
+                    <span className="print-text">{requestNo}</span>
+                  </span>
+                </span>
               </div>
             </div>
           </div>

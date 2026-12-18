@@ -146,6 +146,7 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
   const [overtimeAllowanceMinutes, setOvertimeAllowanceMinutes] = useState('');
   const [attendanceAlertRules, setAttendanceAlertRules] = useState<AlertRule[]>([]);
   const [workingReportDefaultContent, setWorkingReportDefaultContent] = useState('青学つくまなラボ 利用者対応');
+  const [workingReportDefaultHourlyWage, setWorkingReportDefaultHourlyWage] = useState('1280');
   const [facePunchEnabled, setFacePunchEnabled] = useState(false);
   const [faceMatchThreshold, setFaceMatchThreshold] = useState('0.40');
   const [faceMatchThresholdNoShift, setFaceMatchThresholdNoShift] = useState('0.38');
@@ -285,6 +286,7 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
       setOvertimeAllowanceMinutes(String(s.overtime_allowance_minutes ?? 30));
       setAttendanceAlertRules(s.attendance_alert_rules || []);
       setWorkingReportDefaultContent(s.working_report_default_content ?? '青学つくまなラボ 利用者対応');
+      setWorkingReportDefaultHourlyWage(String(s.working_report_default_hourly_wage ?? 1280));
       setFacePunchEnabled(s.face_punch_enabled ?? false);
       setFaceMatchThreshold(String(s.face_match_threshold ?? 0.4));
       setFaceMatchThresholdNoShift(String(s.face_match_threshold_no_shift ?? 0.38));
@@ -319,6 +321,7 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
         setOvertimeAllowanceMinutes(String(s.overtime_allowance_minutes ?? 30));
         setAttendanceAlertRules(s.attendance_alert_rules || []);
         setWorkingReportDefaultContent(s.working_report_default_content ?? '青学つくまなラボ 利用者対応');
+        setWorkingReportDefaultHourlyWage(String(s.working_report_default_hourly_wage ?? 1280));
         setFacePunchEnabled(s.face_punch_enabled ?? false);
         setFaceMatchThreshold(String(s.face_match_threshold ?? 0.4));
         setFaceMatchThresholdNoShift(String(s.face_match_threshold_no_shift ?? 0.38));
@@ -378,6 +381,10 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
     if (!Number.isInteger(oa) || oa < 0 || oa > 120) {
       return 'シフト超過許容時間は 0〜120 の整数で入力してください';
     }
+    const hw = Number(workingReportDefaultHourlyWage);
+    if (workingReportDefaultHourlyWage.trim() === '' || !Number.isInteger(hw) || hw < 0 || hw > 100000) {
+      return 'デフォルト単価（時給）は 0〜100000 の整数で入力してください';
+    }
     if (facePunchEnabled) {
       const t1 = Number(faceMatchThreshold);
       if (Number.isNaN(t1) || t1 < 0.2 || t1 > 0.8) {
@@ -424,6 +431,7 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
         overtime_allowance_minutes: Number(overtimeAllowanceMinutes),
         attendance_alert_rules: attendanceAlertRules,
         working_report_default_content: workingReportDefaultContent.trim() || '青学つくまなラボ 利用者対応',
+        working_report_default_hourly_wage: Number(workingReportDefaultHourlyWage),
         face_punch_enabled: facePunchEnabled,
         face_match_threshold: Number(faceMatchThreshold),
         face_match_threshold_no_shift: Number(faceMatchThresholdNoShift),
@@ -725,6 +733,27 @@ export function SettingsPage({ auth, onSiteNameChange, onSiteSubtitleChange }: P
               onChange={(e) => setWorkingReportDefaultContent(e.target.value)}
             />
             <p className="settings-field__hint">勤務時間報告書の全勤務行に適用されるデフォルトの勤務内容です</p>
+          </div>
+
+          <div className="settings-field">
+            <label htmlFor="workingReportDefaultHourlyWage" className="settings-field__label">
+              デフォルト単価（時給）
+            </label>
+            <div className="settings-field__input-row">
+              <input
+                id="workingReportDefaultHourlyWage"
+                type="number"
+                className="settings-field__input"
+                min={0}
+                max={100000}
+                value={workingReportDefaultHourlyWage}
+                onChange={(e) => setWorkingReportDefaultHourlyWage(e.target.value)}
+              />
+              <span className="settings-field__unit">円 / 時間</span>
+            </div>
+            <p className="settings-field__hint">
+              ユーザー個別の時給単価が未設定の場合に使用します（初期値: 1280円＝令和8年10月発効 東京都最低賃金）
+            </p>
           </div>
         </section>
 

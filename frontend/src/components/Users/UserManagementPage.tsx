@@ -12,8 +12,9 @@ import {
   renameUserCard,
   deleteUserCard,
 } from '../../api/user';
+import { getSettings } from '../../api/settings';
 import { ApiError } from '../../types/error';
-import type { UserResponse, UserCreateRequest, UserPatchRequest, MeCardListItem } from '../../types/user';
+import type { UserResponse, UserCreateRequest, UserPatchRequest, MeCardListItem, TaxCategory } from '../../types/user';
 import type { UseAuth } from '../../hooks/useAuth';
 import { useWebUSBFeliCa } from '../../hooks/useWebUSBFeliCa';
 import { isWebUSBSupported } from '../../utils/browser';
@@ -50,9 +51,10 @@ interface FormModalProps {
   onClose: () => void;
   onSaved: (user: UserResponse) => void;
   token: string;
+  defaultHourlyWage: number;
 }
 
-function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
+function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: FormModalProps) {
   const editing = mode?.kind === 'edit' ? mode.user : null;
   const accountId = editing?.id ?? '';
   const [name, setName] = useState(editing?.name ?? '');
@@ -60,11 +62,23 @@ function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
   const [nameKana, setNameKana] = useState(editing?.name_kana ?? '');
   const [department, setDepartment] = useState(editing?.department ?? '');
   const [workerId, setWorkerId] = useState(editing?.worker_id ?? '');
+  const [hourlyWage, setHourlyWage] = useState(
+    editing?.hourly_wage !== null && editing?.hourly_wage !== undefined ? String(editing.hourly_wage) : '',
+  );
+  const [taxCategory, setTaxCategory] = useState<TaxCategory>(editing?.tax_category ?? 'monthly_ko');
   const [email, setEmail] = useState(editing?.email ?? '');
   const [role, setRole] = useState<'admin' | 'employee'>(editing?.role ?? 'employee');
   const [isActive, setIsActive] = useState(editing?.is_active ?? true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function stepHourlyWage(delta: 1 | -1) {
+    const trimmed = hourlyWage.trim();
+    const base = trimmed === '' ? defaultHourlyWage : Number(trimmed);
+    const current = Number.isFinite(base) ? Math.trunc(base) : defaultHourlyWage;
+    const next = Math.min(100000, Math.max(0, current + delta));
+    setHourlyWage(String(next));
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -72,6 +86,17 @@ function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
     setSubmitting(true);
     try {
       let saved: UserResponse;
+      const trimmedWage = hourlyWage.trim();
+      let parsedWage: number | null = null;
+      if (trimmedWage !== '') {
+        const w = Number(trimmedWage);
+        if (!Number.isInteger(w) || w < 0 || w > 100000) {
+          setError('時給単価は 0〜100000 の整数で入力してください。');
+          setSubmitting(false);
+          return;
+        }
+        parsedWage = w;
+      }
       if (mode?.kind === 'create') {
         const payload: UserCreateRequest = {
           id: email.trim(),
@@ -80,6 +105,8 @@ function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
           name_kana: nameKana.trim() || undefined,
           department: department.trim() || undefined,
           worker_id: workerId.trim() || undefined,
+          hourly_wage: parsedWage ?? undefined,
+          tax_category: taxCategory,
           email: email.trim(),
           role,
         };
@@ -91,6 +118,9 @@ function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
         if ((nameKana.trim() || undefined) !== (editing.name_kana ?? undefined)) payload.name_kana = nameKana.trim();
         if ((department.trim() || undefined) !== (editing.department ?? undefined)) payload.department = department.trim();
         if ((workerId.trim() || undefined) !== (editing.worker_id ?? undefined)) payload.worker_id = workerId.trim();
+        const origWage = editing.hourly_wage ?? null;
+        if (parsedWage !== origWage) payload.hourly_wage = parsedWage;
+        if (taxCategory !== (editing.tax_category ?? 'monthly_ko')) payload.tax_category = taxCategory;
         if (email.trim() !== editing.email) payload.email = email.trim();
         if (role !== editing.role) payload.role = role;
         if (isActive !== editing.is_active) payload.is_active = isActive;
@@ -195,6 +225,68 @@ function UserFormModal({ mode, onClose, onSaved, token }: FormModalProps) {
               placeholder="15123001"
               disabled={submitting}
             />
+          </div>
+          <div className="form-field">
+            <label htmlFor="hourly-wage" className="form-label">時給単価（円・任意）</label>
+            <div className="wage-stepper">
+              <input
+                id="hourly-wage"
+                type="number"
+                className="form-input wage-stepper__input"
+                min={0}
+                max={100000}
+                value={hourlyWage}
+                onChange={(e) => setHourlyWage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    stepHourlyWage(1);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    stepHourlyWage(-1);
+                  }
+                }}
+                placeholder={String(defaultHourlyWage)}
+                disabled={submitting}
+              />
+              <div className="wage-stepper__buttons">
+                <button
+                  type="button"
+                  className="wage-stepper__btn"
+                  aria-label="時給単価を増やす"
+                  onClick={() => stepHourlyWage(1)}
+                  disabled={submitting}
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  className="wage-stepper__btn"
+                  aria-label="時給単価を減らす"
+                  onClick={() => stepHourlyWage(-1)}
+                  disabled={submitting}
+                >
+                  ▼
+                </button>
+              </div>
+            </div>
+            <p className="form-hint">
+              空欄の場合はシステム設定のデフォルト単価（{defaultHourlyWage.toLocaleString('ja-JP')}円）を使用します。
+            </p>
+          </div>
+          <div className="form-field">
+            <label htmlFor="tax-category" className="form-label">税区分</label>
+            <select
+              id="tax-category"
+              className="form-input"
+              value={taxCategory}
+              onChange={(e) => setTaxCategory(e.target.value as TaxCategory)}
+              disabled={submitting}
+            >
+              <option value="monthly_ko">月甲（主たる給与・扶養控除等申告書あり）</option>
+              <option value="monthly_otsu">月乙（従たる給与・申告書なし）</option>
+              <option value="daily_hei">日丙（日雇等）</option>
+            </select>
           </div>
           <div className="form-field">
             <label htmlFor="email" className="form-label">メールアドレス <span className="required">*</span></label>
@@ -440,6 +532,7 @@ export function UserManagementPage({ auth }: Props) {
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [defaultHourlyWage, setDefaultHourlyWage] = useState(1280);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -515,6 +608,15 @@ export function UserManagementPage({ auth }: Props) {
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
+      });
+    getSettings(token)
+      .then((s) => {
+        if (!cancelled && typeof s.working_report_default_hourly_wage === 'number') {
+          setDefaultHourlyWage(s.working_report_default_hourly_wage);
+        }
+      })
+      .catch(() => {
+        // デフォルト値（1280円）を維持
       });
     return () => {
       cancelled = true;
@@ -732,6 +834,7 @@ export function UserManagementPage({ auth }: Props) {
           onClose={() => setModal(null)}
           onSaved={handleSaved}
           token={token}
+          defaultHourlyWage={defaultHourlyWage}
         />
       )}
       {deleteTarget && (

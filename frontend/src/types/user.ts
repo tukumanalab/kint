@@ -1,3 +1,5 @@
+export type TaxCategory = 'monthly_ko' | 'monthly_otsu' | 'daily_hei';
+
 export interface UserResponse {
   id: string;
   name: string;
@@ -5,6 +7,8 @@ export interface UserResponse {
   name_kana?: string | null;
   department?: string | null;
   worker_id?: string | null;
+  hourly_wage?: number | null;
+  tax_category?: TaxCategory;
   email: string;
   role: 'admin' | 'employee';
   is_active: boolean;
@@ -24,6 +28,8 @@ export interface UserCreateRequest {
   name_kana?: string;
   department?: string;
   worker_id?: string;
+  hourly_wage?: number | null;
+  tax_category?: TaxCategory;
   email: string;
   role: 'admin' | 'employee';
 }
@@ -34,6 +40,8 @@ export interface UserPatchRequest {
   name_kana?: string;
   department?: string;
   worker_id?: string;
+  hourly_wage?: number | null;
+  tax_category?: TaxCategory;
   email?: string;
   role?: 'admin' | 'employee';
   is_active?: boolean;

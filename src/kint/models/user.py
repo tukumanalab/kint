@@ -12,7 +12,13 @@ class User(Base):
     """管理者・従業員のアカウント情報。"""
 
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('admin', 'employee')", name="ck_users_role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'employee')", name="ck_users_role"),
+        CheckConstraint(
+            "tax_category IN ('monthly_ko', 'monthly_otsu', 'daily_hei')",
+            name="ck_users_tax_category",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -20,6 +26,10 @@ class User(Base):
     name_kana: Mapped[str | None] = mapped_column(String, nullable=True)
     department: Mapped[str | None] = mapped_column(String, nullable=True)
     worker_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    hourly_wage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tax_category: Mapped[str] = mapped_column(
+        String, nullable=False, default="monthly_ko", server_default="monthly_ko"
+    )
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     google_sub: Mapped[str | None] = mapped_column(String, nullable=True, unique=True)
     role: Mapped[str] = mapped_column(String, nullable=False)

@@ -60,3 +60,21 @@ async def test_user_create_and_patch_with_new_fields(client: AsyncClient, sessio
     assert user_in_db.name_kana == "アオヤマ ジロウ"
     assert user_in_db.department == "メディア社会学科"
     assert user_in_db.worker_id == "15123999"
+
+    # 時給単価と税区分の設定および null クリア
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"hourly_wage": 1500, "tax_category": "monthly_otsu"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["hourly_wage"] == 1500
+    assert resp.json()["tax_category"] == "monthly_otsu"
+
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"hourly_wage": None},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["hourly_wage"] is None

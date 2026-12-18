@@ -279,3 +279,30 @@ async def test_shift_sync_interval_minutes(client: AsyncClient, session) -> None
         "/api/v1/settings", headers=headers, json={"shift_sync_interval_minutes": 1441}
     )
     assert resp.status_code == 422
+
+
+
+async def test_working_report_default_hourly_wage(client: AsyncClient, session) -> None:
+    """報告書デフォルト単価の取得・更新・範囲バリデーションを検証する。"""
+    await _create_user(session, id="admin", email="admin@example.com", role="admin")
+    headers = {"Authorization": f"Bearer {await _login('admin')}"}
+
+    resp = await client.get("/api/v1/settings", headers=headers)
+    assert resp.status_code == 200
+    assert resp.json()["working_report_default_hourly_wage"] == 1280
+
+    resp = await client.patch(
+        "/api/v1/settings",
+        headers=headers,
+        json={"working_report_default_hourly_wage": 1350},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["working_report_default_hourly_wage"] == 1350
+
+    for invalid in (-1, 100001):
+        resp = await client.patch(
+            "/api/v1/settings",
+            headers=headers,
+            json={"working_report_default_hourly_wage": invalid},
+        )
+        assert resp.status_code == 422

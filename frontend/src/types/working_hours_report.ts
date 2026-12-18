@@ -1,3 +1,5 @@
+import type { TaxCategory } from './user';
+
 export interface WorkingHoursReportDayItem {
   date: string;
   day_of_week_label: string; // 例: "1(水)"
@@ -19,6 +21,16 @@ export interface WorkingHoursReportUserInfo {
   worker_id: string | null;
 }
 
+export interface WorkingHoursReportAccounting {
+  hourly_wage: number;
+  hours: number;
+  gross_pay: number;
+  tax_category: TaxCategory;
+  withholding_tax: number;
+  net_pay: number;
+  overtime_warning_dates: string[];
+}
+
 export interface WorkingHoursReportResponse {
   year: number;
   month: number;
@@ -28,4 +40,5 @@ export interface WorkingHoursReportResponse {
   days: WorkingHoursReportDayItem[];
   total_actual_work_time_str: string; // 例: "(15:00)"
   total_requested_work_hours: number; // 例: 15.0
+  accounting: WorkingHoursReportAccounting;
 }

@@ -1721,6 +1721,17 @@ components:
           type: string
           nullable: true
           maxLength: 50
+        hourly_wage:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: 個別時給単価（円、未設定時はデフォルト単価を使用）
+        tax_category:
+          type: string
+          enum: [monthly_ko, monthly_otsu, daily_hei]
+          default: monthly_ko
+          description: 源泉徴収税区分（月甲/月乙/日丙）
         email:
           type: string
           format: email
@@ -1757,6 +1768,14 @@ components:
           type: string
           nullable: true
           maxLength: 50
+        hourly_wage:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+        tax_category:
+          type: string
+          enum: [monthly_ko, monthly_otsu, daily_hei]
         email:
           type: string
           format: email
@@ -1855,6 +1874,13 @@ components:
         worker_id:
           type: string
           nullable: true
+        hourly_wage:
+          type: integer
+          nullable: true
+        tax_category:
+          type: string
+          enum: [monthly_ko, monthly_otsu, daily_hei]
+          default: monthly_ko
         email:
           type: string
           format: email
@@ -2353,6 +2379,14 @@ components:
           type: integer
           description: 顔認証打刻の自動打刻までのカウントダウン秒数
           example: 3
+        working_report_default_content:
+          type: string
+          description: 勤務時間報告書のデフォルト勤務内容
+          example: "青学つくまなラボ 利用者対応"
+        working_report_default_hourly_wage:
+          type: integer
+          description: 勤務時間報告書のデフォルト単価（円/時間）
+          example: 1280
 
 
     SettingsPatchRequest:
@@ -2433,6 +2467,16 @@ components:
           minimum: 0
           maximum: 30
           description: 顔認証打刻の自動打刻までのカウントダウン秒数
+        working_report_default_content:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 勤務時間報告書のデフォルト勤務内容
+        working_report_default_hourly_wage:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: 勤務時間報告書のデフォルト単価（円/時間）
 
 
     SettingsExportFile:
@@ -2872,3 +2916,107 @@ components:
         rule_id:
           type: string
           description: 対象ルールID
+
+    WorkingHoursReportDayItem:
+      type: object
+      required: [date, day_of_week_label, is_weekend, requested_work_hours]
+      properties:
+        date:
+          type: string
+          format: date
+        day_of_week_label:
+          type: string
+        is_weekend:
+          type: boolean
+        start_time:
+          type: string
+          nullable: true
+        end_time:
+          type: string
+          nullable: true
+        break_time_str:
+          type: string
+          nullable: true
+        actual_work_time_str:
+          type: string
+          nullable: true
+        requested_work_hours:
+          type: number
+        work_content:
+          type: string
+          nullable: true
+        remarks:
+          type: string
+          nullable: true
+
+    WorkingHoursReportUserInfo:
+      type: object
+      required: [user_id, full_name]
+      properties:
+        user_id:
+          type: string
+        full_name:
+          type: string
+        name_kana:
+          type: string
+          nullable: true
+        department:
+          type: string
+          nullable: true
+        worker_id:
+          type: string
+          nullable: true
+
+    WorkingHoursReportAccounting:
+      type: object
+      required: [hourly_wage, hours, gross_pay, tax_category, withholding_tax, net_pay, overtime_warning_dates]
+      properties:
+        hourly_wage:
+          type: integer
+          description: 適用単価（円/時間）
+        hours:
+          type: number
+          description: 計算欄の申請勤務時間（30分切上げ後）
+        gross_pay:
+          type: integer
+          description: 支給額（単価×時間数、1円未満四捨五入）
+        tax_category:
+          type: string
+          enum: [monthly_ko, monthly_otsu, daily_hei]
+          description: 税区分（月甲/月乙/日丙）
+        withholding_tax:
+          type: integer
+          description: 源泉所得税額（令和8年分 源泉徴収税額表に基づく）
+        net_pay:
+          type: integer
+          description: 差引支給額（支給額 - 源泉所得税額）
+        overtime_warning_dates:
+          type: array
+          items:
+            type: string
+          description: 1日の実働が7時間を超える勤務日ラベル一覧
+
+    WorkingHoursReportResponse:
+      type: object
+      required: [year, month, year_month, title, user, days, total_actual_work_time_str, total_requested_work_hours, accounting]
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        year_month:
+          type: string
+        title:
+          type: string
+        user:
+          $ref: '#/components/schemas/WorkingHoursReportUserInfo'
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkingHoursReportDayItem'
+        total_actual_work_time_str:
+          type: string
+        total_requested_work_hours:
+          type: number
+        accounting:
+          $ref: '#/components/schemas/WorkingHoursReportAccounting'

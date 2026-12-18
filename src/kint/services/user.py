@@ -126,6 +126,8 @@ class UserService:
             name_kana=data.name_kana,
             department=data.department,
             worker_id=data.worker_id,
+            hourly_wage=data.hourly_wage,
+            tax_category=data.tax_category,
             email=data.email,
             role=data.role,
             is_active=1,
@@ -178,6 +180,10 @@ class UserService:
             user.department = data.department
         if data.worker_id is not None:
             user.worker_id = data.worker_id
+        if "hourly_wage" in data.model_fields_set:
+            user.hourly_wage = data.hourly_wage
+        if data.tax_category is not None:
+            user.tax_category = data.tax_category
         if data.email is not None:
             user.email = data.email
         if data.role is not None:
@@ -786,6 +792,8 @@ class UserService:
                     name_kana=u.name_kana,
                     department=u.department,
                     worker_id=u.worker_id,
+                    hourly_wage=u.hourly_wage,
+                    tax_category=u.tax_category,  # type: ignore[arg-type]
                     email=u.email,
                     google_sub=u.google_sub,
                     role=u.role,  # type: ignore[arg-type]
@@ -865,6 +873,8 @@ class UserService:
                     user.name_kana = u_data.name_kana
                     user.department = u_data.department
                     user.worker_id = u_data.worker_id
+                    user.hourly_wage = u_data.hourly_wage
+                    user.tax_category = u_data.tax_category
                     user.email = u_data.email
                     user.role = u_data.role
                     user.is_active = 1 if u_data.is_active else 0

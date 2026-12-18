@@ -34,6 +34,7 @@ ALLOWED_SETTING_KEYS = {
     "overtime_allowance_minutes",
     "attendance_alert_rules",
     "working_report_default_content",
+    "working_report_default_hourly_wage",
     "face_punch_enabled",
     "face_match_threshold",
     "face_match_threshold_no_shift",
@@ -73,6 +74,7 @@ class SettingsService:
         overtime_allowance_minutes_raw = db_map.get("overtime_allowance_minutes")
         attendance_alert_rules_raw = db_map.get("attendance_alert_rules")
         working_report_default_content_raw = db_map.get("working_report_default_content")
+        working_report_default_hourly_wage_raw = db_map.get("working_report_default_hourly_wage")
         face_punch_enabled_raw = db_map.get("face_punch_enabled")
         face_match_threshold_raw = db_map.get("face_match_threshold")
         face_match_threshold_no_shift_raw = db_map.get("face_match_threshold_no_shift")
@@ -158,6 +160,11 @@ class SettingsService:
             if working_report_default_content_raw is not None
             else env_settings.working_report_default_content
         )
+        working_report_default_hourly_wage = (
+            int(working_report_default_hourly_wage_raw)
+            if working_report_default_hourly_wage_raw is not None
+            else env_settings.working_report_default_hourly_wage
+        )
 
         face_punch_enabled = (
             face_punch_enabled_raw == "1"
@@ -197,6 +204,7 @@ class SettingsService:
             overtime_allowance_minutes=overtime_allowance_minutes,
             attendance_alert_rules=attendance_alert_rules,
             working_report_default_content=working_report_default_content,
+            working_report_default_hourly_wage=working_report_default_hourly_wage,
             face_punch_enabled=face_punch_enabled,
             face_match_threshold=face_match_threshold,
             face_match_threshold_no_shift=face_match_threshold_no_shift,
@@ -289,6 +297,10 @@ class SettingsService:
             fields["attendance_alert_rules"] = json.dumps(rules_dicts)
         if updates.working_report_default_content is not None:
             fields["working_report_default_content"] = updates.working_report_default_content
+        if updates.working_report_default_hourly_wage is not None:
+            fields["working_report_default_hourly_wage"] = str(
+                updates.working_report_default_hourly_wage
+            )
         if updates.face_punch_enabled is not None:
             fields["face_punch_enabled"] = "1" if updates.face_punch_enabled else "0"
         if updates.face_match_threshold is not None:
@@ -383,6 +395,7 @@ class SettingsService:
             "overtime_allowance_minutes": current.overtime_allowance_minutes,
             "attendance_alert_rules": current.attendance_alert_rules,
             "working_report_default_content": current.working_report_default_content,
+            "working_report_default_hourly_wage": current.working_report_default_hourly_wage,
             "face_punch_enabled": current.face_punch_enabled,
             "face_match_threshold": current.face_match_threshold,
             "face_match_threshold_no_shift": current.face_match_threshold_no_shift,

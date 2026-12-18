@@ -1,8 +1,9 @@
 """勤務時間報告書用 Pydantic スキーマ。"""
 
 from datetime import date
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class WorkingHoursReportDayItem(BaseModel):
@@ -30,6 +31,18 @@ class WorkingHoursReportUserInfo(BaseModel):
     worker_id: str | None = None
 
 
+class WorkingHoursReportAccounting(BaseModel):
+    """勤務時間報告書の経理課使用欄データ。"""
+
+    hourly_wage: int
+    hours: float
+    gross_pay: int
+    tax_category: Literal["monthly_ko", "monthly_otsu", "daily_hei"]
+    withholding_tax: int
+    net_pay: int
+    overtime_warning_dates: list[str] = Field(default_factory=list)
+
+
 class WorkingHoursReportResponse(BaseModel):
     """勤務時間報告書全体のレスポンス。"""
 
@@ -41,3 +54,4 @@ class WorkingHoursReportResponse(BaseModel):
     days: list[WorkingHoursReportDayItem]
     total_actual_work_time_str: str  # 例: "(15:00)" (実時間の合計)
     total_requested_work_hours: float  # 例: 15.0 (申請勤務時間の合計)
+    accounting: WorkingHoursReportAccounting

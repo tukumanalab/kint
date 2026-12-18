@@ -34,6 +34,8 @@
 | `name_kana`         | TEXT          | NULL                          | フリガナ（カタカナ読み仮名） |
 | `department`        | TEXT          | NULL                          | 所属                         |
 | `worker_id`         | TEXT          | NULL                          | 従業員ID                     |
+| `hourly_wage`       | INTEGER       | NULL                          | 個別時給単価（円、未設定時はシステム設定値を使用） |
+| `tax_category`      | TEXT          | NOT NULL, DEFAULT 'monthly_ko', CHECK(tax_category IN ('monthly_ko','monthly_otsu','daily_hei')) | 源泉徴収税区分（月甲/月乙/日丙） |
 | `email`             | TEXT          | NOT NULL, UNIQUE              | ログイン用メールアドレス     |
 | `password_hash`     | TEXT          | NOT NULL                      | bcrypt ハッシュ              |
 | `role`              | TEXT          | NOT NULL, CHECK(role IN ('admin','employee')) | ロール |
@@ -264,6 +266,7 @@ token は平文では保存せず、ハッシュ値のみ保持する。
 | `face_match_threshold` | float (文字列) | 0.40 | 顔認証一致判定しきい値（シフトあり、0.2〜0.8） |
 | `face_match_threshold_no_shift` | float (文字列) | 0.38 | 顔認証一致判定しきい値（シフト外、0.2〜0.8） |
 | `face_punch_countdown_seconds` | integer (文字列) | 3 | 顔認証打刻の自動打刻までのカウントダウン秒数 |
+| `working_report_default_hourly_wage` | integer (文字列) | 1280 | 勤務時間報告書のデフォルト単価（円/時間） |
 
 運用ルール:
 - `key` は `ALLOWED_SETTING_KEYS = {"punch_cooldown_seconds", "shift_checkin_early_minutes", "shift_ical_url", "shift_sync_time", "site_name", "site_subtitle", "punch_result_display_seconds", "monthly_report_time", "login_token_expire_hours", "face_punch_enabled", "face_match_threshold", "face_match_threshold_no_shift", "face_punch_countdown_seconds"}` のみ許容する（実際にはこの他にも運用中の設定キーが存在する。詳細は `src/kint/services/settings.py` を正とする）。
