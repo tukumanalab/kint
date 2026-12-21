@@ -27,6 +27,7 @@ class User(Base):
     department: Mapped[str | None] = mapped_column(String, nullable=True)
     worker_id: Mapped[str | None] = mapped_column(String, nullable=True)
     hourly_wage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    commuting_allowance: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tax_category: Mapped[str] = mapped_column(
         String, nullable=False, default="monthly_ko", server_default="monthly_ko"
     )

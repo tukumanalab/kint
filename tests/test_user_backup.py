@@ -52,6 +52,7 @@ class TestUserBackup:
             email="emp1@example.com",
             role="employee",
             hourly_wage=1450,
+            commuting_allowance=520,
             tax_category="daily_hei",
         )
         card1 = Card(
@@ -77,6 +78,7 @@ class TestUserBackup:
         assert emp_export["name"] == "従業員1"
         assert emp_export["email"] == "emp1@example.com"
         assert emp_export["hourly_wage"] == 1450
+        assert emp_export["commuting_allowance"] == 520
         assert emp_export["tax_category"] == "daily_hei"
         assert len(emp_export["cards"]) == 1
         assert emp_export["cards"][0]["card_idm"] == "0123456789abcdef"
@@ -100,6 +102,7 @@ class TestUserBackup:
                 "email": "emp1@example.com",
                 "role": "employee",
                 "hourly_wage": 1600,
+                "commuting_allowance": 780,
                 "tax_category": "monthly_otsu",
                 "is_active": True,
                 "cards": [{"card_idm": "fedcba9876543210", "name": "Pasmo", "is_active": True}],
@@ -136,6 +139,7 @@ class TestUserBackup:
         u1 = res_emp1.scalar_one()
         assert u1.name == "従業員1改"
         assert u1.hourly_wage == 1600
+        assert u1.commuting_allowance == 780
         assert u1.tax_category == "monthly_otsu"
         assert len(u1.cards) == 1
         assert u1.cards[0].card_idm == "fedcba9876543210"

@@ -78,3 +78,34 @@ async def test_user_create_and_patch_with_new_fields(client: AsyncClient, sessio
     )
     assert resp.status_code == 200
     assert resp.json()["hourly_wage"] is None
+
+    # 通勤手当の設定・null クリア・バリデーション
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"commuting_allowance": 640},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["commuting_allowance"] == 640
+
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"commuting_allowance": None},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["commuting_allowance"] is None
+
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"commuting_allowance": -1},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+
+    resp = await client.patch(
+        f"/api/v1/users/{data['id']}",
+        json={"commuting_allowance": 100001},
+        headers=headers,
+    )
+    assert resp.status_code == 422

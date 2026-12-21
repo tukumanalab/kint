@@ -8,6 +8,7 @@ export interface UserResponse {
   department?: string | null;
   worker_id?: string | null;
   hourly_wage?: number | null;
+  commuting_allowance?: number | null;
   tax_category?: TaxCategory;
   email: string;
   role: 'admin' | 'employee';
@@ -29,6 +30,7 @@ export interface UserCreateRequest {
   department?: string;
   worker_id?: string;
   hourly_wage?: number | null;
+  commuting_allowance?: number | null;
   tax_category?: TaxCategory;
   email: string;
   role: 'admin' | 'employee';
@@ -41,6 +43,7 @@ export interface UserPatchRequest {
   department?: string;
   worker_id?: string;
   hourly_wage?: number | null;
+  commuting_allowance?: number | null;
   tax_category?: TaxCategory;
   email?: string;
   role?: 'admin' | 'employee';

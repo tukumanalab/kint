@@ -454,6 +454,7 @@ async def test_working_hours_report_accounting_and_overtime_warning(session: Asy
         email="acc2@example.com",
         role="employee",
         hourly_wage=2000,
+        commuting_allowance=640,
         tax_category="monthly_otsu",
     )
     session.add_all([emp_default, emp_custom])
@@ -496,6 +497,18 @@ async def test_working_hours_report_accounting_and_overtime_warning(session: Asy
                 break_minutes=0,
                 source="webusb_nfc",
             ),
+            # emp_custom: 7/4 にも 3時間勤務（通勤手当は 640 * 2日 = 1280円）
+            Attendance(
+                id="att-acc-4",
+                user_id="user-acc-custom",
+                work_date=date(2026, 7, 4),
+                check_in=datetime(2026, 7, 4, 4, 0, 0, tzinfo=UTC),
+                check_out=datetime(2026, 7, 4, 7, 0, 0, tzinfo=UTC),
+                work_start=datetime(2026, 7, 4, 4, 0, 0, tzinfo=UTC),
+                work_end=datetime(2026, 7, 4, 7, 0, 0, tzinfo=UTC),
+                break_minutes=0,
+                source="webusb_nfc",
+            ),
         ]
     )
     await session.commit()
@@ -510,15 +523,21 @@ async def test_working_hours_report_accounting_and_overtime_warning(session: Asy
     assert rpt1.accounting.tax_category == "monthly_ko"
     assert rpt1.accounting.withholding_tax == 0
     assert rpt1.accounting.net_pay == 9600
+    assert rpt1.accounting.commuting_allowance == 0
+    assert rpt1.accounting.working_days == 1
+    assert rpt1.accounting.commuting_allowance_total == 0
     assert rpt1.accounting.overtime_warning_dates == ["2(木) (7:30)"]
 
     rpt2 = await service.get_working_hours_report_data(
         year_month="2026-07", user_id="user-acc-custom"
     )
     assert rpt2.accounting.hourly_wage == 2000
-    assert rpt2.accounting.hours == 5.0
-    assert rpt2.accounting.gross_pay == 10000
+    assert rpt2.accounting.hours == 8.0
+    assert rpt2.accounting.gross_pay == 16000
     assert rpt2.accounting.tax_category == "monthly_otsu"
-    assert rpt2.accounting.withholding_tax == 306
-    assert rpt2.accounting.net_pay == 9694
+    assert rpt2.accounting.withholding_tax == 490
+    assert rpt2.accounting.net_pay == 15510
+    assert rpt2.accounting.commuting_allowance == 640
+    assert rpt2.accounting.working_days == 2
+    assert rpt2.accounting.commuting_allowance_total == 1280
     assert rpt2.accounting.overtime_warning_dates == []

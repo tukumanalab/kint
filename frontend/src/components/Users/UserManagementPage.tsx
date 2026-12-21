@@ -65,6 +65,11 @@ function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: For
   const [hourlyWage, setHourlyWage] = useState(
     editing?.hourly_wage !== null && editing?.hourly_wage !== undefined ? String(editing.hourly_wage) : '',
   );
+  const [commutingAllowance, setCommutingAllowance] = useState(
+    editing?.commuting_allowance !== null && editing?.commuting_allowance !== undefined
+      ? String(editing.commuting_allowance)
+      : '',
+  );
   const [taxCategory, setTaxCategory] = useState<TaxCategory>(editing?.tax_category ?? 'monthly_ko');
   const [email, setEmail] = useState(editing?.email ?? '');
   const [role, setRole] = useState<'admin' | 'employee'>(editing?.role ?? 'employee');
@@ -97,6 +102,17 @@ function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: For
         }
         parsedWage = w;
       }
+      const trimmedCommuting = commutingAllowance.trim();
+      let parsedCommutingAllowance: number | null = null;
+      if (trimmedCommuting !== '') {
+        const c = Number(trimmedCommuting);
+        if (!Number.isInteger(c) || c < 0 || c > 100000) {
+          setError('通勤手当は 0〜100000 の整数で入力してください。');
+          setSubmitting(false);
+          return;
+        }
+        parsedCommutingAllowance = c;
+      }
       if (mode?.kind === 'create') {
         const payload: UserCreateRequest = {
           id: email.trim(),
@@ -106,6 +122,7 @@ function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: For
           department: department.trim() || undefined,
           worker_id: workerId.trim() || undefined,
           hourly_wage: parsedWage ?? undefined,
+          commuting_allowance: parsedCommutingAllowance ?? undefined,
           tax_category: taxCategory,
           email: email.trim(),
           role,
@@ -120,6 +137,10 @@ function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: For
         if ((workerId.trim() || undefined) !== (editing.worker_id ?? undefined)) payload.worker_id = workerId.trim();
         const origWage = editing.hourly_wage ?? null;
         if (parsedWage !== origWage) payload.hourly_wage = parsedWage;
+        const origCommuting = editing.commuting_allowance ?? null;
+        if (parsedCommutingAllowance !== origCommuting) {
+          payload.commuting_allowance = parsedCommutingAllowance;
+        }
         if (taxCategory !== (editing.tax_category ?? 'monthly_ko')) payload.tax_category = taxCategory;
         if (email.trim() !== editing.email) payload.email = email.trim();
         if (role !== editing.role) payload.role = role;
@@ -272,6 +293,23 @@ function UserFormModal({ mode, onClose, onSaved, token, defaultHourlyWage }: For
             </div>
             <p className="form-hint">
               空欄の場合はシステム設定のデフォルト単価（{defaultHourlyWage.toLocaleString('ja-JP')}円）を使用します。
+            </p>
+          </div>
+          <div className="form-field">
+            <label htmlFor="commuting-allowance" className="form-label">通勤手当（円／1出勤・任意）</label>
+            <input
+              id="commuting-allowance"
+              type="number"
+              className="form-input"
+              min={0}
+              max={100000}
+              value={commutingAllowance}
+              onChange={(e) => setCommutingAllowance(e.target.value)}
+              placeholder="0"
+              disabled={submitting}
+            />
+            <p className="form-hint">
+              1出勤あたりの通勤手当を入力します。空欄の場合は 0円 として計算されます。
             </p>
           </div>
           <div className="form-field">

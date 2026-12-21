@@ -335,4 +335,41 @@ describe('UserManagementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '時給単価を減らす' }));
     expect(wageInput.value).toBe('1349');
   });
+
+  it('通勤手当を設定・クリア・範囲外バリデーションできる', async () => {
+    const userWithAllowance: UserResponse = {
+      ...mockEmployeeUser,
+      commuting_allowance: 640,
+    };
+    vi.spyOn(userApi, 'getUsers').mockResolvedValue({ users: [userWithAllowance] });
+    vi.spyOn(userApi, 'patchUser').mockResolvedValue({
+      ...userWithAllowance,
+      commuting_allowance: null,
+    });
+
+    render(<UserManagementPage auth={makeAuth()} />);
+    await waitFor(() => screen.getByText('山田 太郎'));
+
+    fireEvent.click(screen.getAllByRole('button', { name: '編集' })[0]);
+
+    const allowanceInput = screen.getByLabelText('通勤手当（円／1出勤・任意）') as HTMLInputElement;
+    expect(allowanceInput.value).toBe('640');
+
+    // 範囲外エラー
+    fireEvent.change(allowanceInput, { target: { value: '-10' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('通勤手当は 0〜100000 の整数で入力してください。');
+    });
+    expect(userApi.patchUser).not.toHaveBeenCalled();
+
+    // 空欄で null クリア送信
+    fireEvent.change(allowanceInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => {
+      expect(userApi.patchUser).toHaveBeenCalledWith(mockToken, 'employee.taro', {
+        commuting_allowance: null,
+      });
+    });
+  });
 });

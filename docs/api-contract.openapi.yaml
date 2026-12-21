@@ -1633,6 +1633,10 @@ components:
           type: string
         full_name:
           type: string
+        commuting_allowance:
+          type: integer
+          nullable: true
+          description: 1出勤あたりの通勤手当（円、未設定時は0円扱い）
         email:
           type: string
           description: メールアドレス。特殊ドメイン（.local 等）をインポート可能とするためプレーンな文字列型とします。
@@ -1727,6 +1731,12 @@ components:
           minimum: 0
           maximum: 100000
           description: 個別時給単価（円、未設定時はデフォルト単価を使用）
+        commuting_allowance:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+          description: 1出勤あたりの通勤手当（円、未設定時は0円扱い）
         tax_category:
           type: string
           enum: [monthly_ko, monthly_otsu, daily_hei]
@@ -1769,6 +1779,11 @@ components:
           nullable: true
           maxLength: 50
         hourly_wage:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100000
+        commuting_allowance:
           type: integer
           nullable: true
           minimum: 0
@@ -1875,6 +1890,9 @@ components:
           type: string
           nullable: true
         hourly_wage:
+          type: integer
+          nullable: true
+        commuting_allowance:
           type: integer
           nullable: true
         tax_category:
@@ -2990,6 +3008,18 @@ components:
         net_pay:
           type: integer
           description: 差引支給額（支給額 - 源泉所得税額）
+        commuting_allowance:
+          type: integer
+          default: 0
+          description: 1出勤あたりの通勤手当（円）
+        working_days:
+          type: integer
+          default: 0
+          description: 当月の勤務日数（月次サマリーの working_days と一致）
+        commuting_allowance_total:
+          type: integer
+          default: 0
+          description: 当月の通勤手当合計（commuting_allowance × working_days）
         overtime_warning_dates:
           type: array
           items:

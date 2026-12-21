@@ -127,6 +127,7 @@ class UserService:
             department=data.department,
             worker_id=data.worker_id,
             hourly_wage=data.hourly_wage,
+            commuting_allowance=data.commuting_allowance,
             tax_category=data.tax_category,
             email=data.email,
             role=data.role,
@@ -182,6 +183,8 @@ class UserService:
             user.worker_id = data.worker_id
         if "hourly_wage" in data.model_fields_set:
             user.hourly_wage = data.hourly_wage
+        if "commuting_allowance" in data.model_fields_set:
+            user.commuting_allowance = data.commuting_allowance
         if data.tax_category is not None:
             user.tax_category = data.tax_category
         if data.email is not None:
@@ -793,6 +796,7 @@ class UserService:
                     department=u.department,
                     worker_id=u.worker_id,
                     hourly_wage=u.hourly_wage,
+                    commuting_allowance=u.commuting_allowance,
                     tax_category=u.tax_category,  # type: ignore[arg-type]
                     email=u.email,
                     google_sub=u.google_sub,
@@ -874,6 +878,7 @@ class UserService:
                     user.department = u_data.department
                     user.worker_id = u_data.worker_id
                     user.hourly_wage = u_data.hourly_wage
+                    user.commuting_allowance = u_data.commuting_allowance
                     user.tax_category = u_data.tax_category
                     user.email = u_data.email
                     user.role = u_data.role

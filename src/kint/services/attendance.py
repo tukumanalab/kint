@@ -3246,6 +3246,9 @@ class AttendanceService:
             gross_pay, tax_category, daily_gross_amounts=daily_gross_amounts
         )
         net_pay = calculate_net_pay(gross_pay, withholding_tax)
+        commuting_allowance = user.commuting_allowance if user.commuting_allowance is not None else 0
+        working_days = summary.working_days
+        commuting_allowance_total = commuting_allowance * working_days
         accounting = WorkingHoursReportAccounting(
             hourly_wage=hourly_wage,
             hours=total_requested_work_hours,
@@ -3253,6 +3256,9 @@ class AttendanceService:
             tax_category=tax_category,
             withholding_tax=withholding_tax,
             net_pay=net_pay,
+            commuting_allowance=commuting_allowance,
+            working_days=working_days,
+            commuting_allowance_total=commuting_allowance_total,
             overtime_warning_dates=overtime_warning_dates,
         )
 

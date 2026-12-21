@@ -39,6 +39,7 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
 
   // 経理課使用欄の一時編集 state
   const [hourlyWageStr, setHourlyWageStr] = useState('');
+  const [commutingAllowanceStr, setCommutingAllowanceStr] = useState('');
   const [taxCategory, setTaxCategory] = useState<TaxCategory>('monthly_ko');
   const [requestNo, setRequestNo] = useState('');
 
@@ -50,6 +51,7 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
           setReport(data);
           setDays(data.days);
           setHourlyWageStr(String(data.accounting.hourly_wage));
+          setCommutingAllowanceStr(String(data.accounting.commuting_allowance));
           setTaxCategory(data.accounting.tax_category);
           setRequestNo('');
         }
@@ -104,6 +106,9 @@ export function WorkingHoursReportModal({ token, yearMonth, userId, onClose }: P
   const dailyGrossAmounts = dailyHoursByDate.map((h) => calculateGrossPay(parsedHourlyWage, h));
   const withholdingTax = calculateWithholdingTax(grossPay, taxCategory, dailyGrossAmounts);
   const netPay = calculateNetPay(grossPay, withholdingTax);
+  const parsedCommutingAllowance = parseNonNegativeInt(commutingAllowanceStr);
+  const workingDays = report ? report.accounting.working_days : 0;
+  const commutingAllowanceTotal = parsedCommutingAllowance * workingDays;
 
   function handleHourlyWageChange(value: string) {
     setHourlyWageStr(value);
@@ -421,84 +426,122 @@ ${sheetEl.outerHTML}
           {/* 下部 経理課使用欄 */}
           <div className="accounting-section">
             <div className="accounting-title">以下、経理課使用欄</div>
-            <div className="accounting-grid">
-              <div className="accounting-row">
-                <span className="accounting-formula">
-                  単価＠
-                  <span className="accounting-field accounting-field--wage">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label="単価"
-                      className="accounting-input"
-                      value={hourlyWageStr}
-                      onChange={(e) => handleHourlyWageChange(e.target.value)}
-                    />
-                    <span className="print-text" data-formatted-print="true">
-                      {parsedHourlyWage.toLocaleString('ja-JP')}
+            <div className="accounting-areas">
+              <div className="accounting-box accounting-box--pay">
+                <div className="accounting-box-title">支給金額の計算</div>
+                <div className="accounting-grid">
+                  <div className="accounting-row">
+                    <span className="accounting-formula">
+                      単価＠
+                      <span className="accounting-field accounting-field--wage">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label="単価"
+                          className="accounting-input"
+                          value={hourlyWageStr}
+                          onChange={(e) => handleHourlyWageChange(e.target.value)}
+                        />
+                        <span className="print-text" data-formatted-print="true">
+                          {parsedHourlyWage.toLocaleString('ja-JP')}
+                        </span>
+                      </span>
+                      円 × 時間数
+                      <span className="accounting-field accounting-field--hours" data-testid="accounting-hours">
+                        {requestedHours.toFixed(1)}
+                      </span>
+                      ｈ ＝
+                      <span className="accounting-field accounting-field--gross" data-testid="accounting-gross-pay">
+                        {grossPay.toLocaleString('ja-JP')}
+                      </span>
+                      円
                     </span>
-                  </span>
-                  円 × 時間数
-                  <span className="accounting-field accounting-field--hours" data-testid="accounting-hours">
-                    {requestedHours.toFixed(1)}
-                  </span>
-                  ｈ ＝
-                  <span className="accounting-field accounting-field--gross" data-testid="accounting-gross-pay">
-                    {grossPay.toLocaleString('ja-JP')}
-                  </span>
-                  円
-                </span>
-                <span className="tax-type">
-                  <span className="tax-type-label">税区分</span>
-                  {(
-                    [
-                      ['monthly_ko', '月甲'],
-                      ['monthly_otsu', '月乙'],
-                      ['daily_hei', '日丙'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={taxCategory === key}
-                      className={`tax-option ${taxCategory === key ? 'tax-option--selected' : ''}`}
-                      onClick={() => handleTaxCategoryChange(key)}
+                    <span className="tax-type">
+                      <span className="tax-type-label">税区分</span>
+                      {(
+                        [
+                          ['monthly_ko', '月甲'],
+                          ['monthly_otsu', '月乙'],
+                          ['daily_hei', '日丙'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={taxCategory === key}
+                          className={`tax-option ${taxCategory === key ? 'tax-option--selected' : ''}`}
+                          onClick={() => handleTaxCategoryChange(key)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                  <div className="accounting-row accounting-row--aligned">
+                    <span className="aligned-tax">
+                      源泉所得税額
+                      <span className="accounting-field accounting-field--tax" data-testid="accounting-withholding-tax">
+                        {withholdingTax.toLocaleString('ja-JP')}
+                      </span>
+                      円
+                    </span>
+                  </div>
+                  <div className="accounting-row accounting-row--aligned">
+                    <span className="aligned-pay">
+                      差引支給額
+                      <span className="accounting-field accounting-field--net" data-testid="accounting-net-pay">
+                        {netPay.toLocaleString('ja-JP')}
+                      </span>
+                      円
+                    </span>
+                    <span className="request-no">
+                      執行依頼書№
+                      <span className="accounting-field accounting-field--reqno">
+                        <input
+                          type="text"
+                          aria-label="執行依頼書№"
+                          className="accounting-input accounting-input--text"
+                          value={requestNo}
+                          onChange={(e) => setRequestNo(e.target.value)}
+                        />
+                        <span className="print-text">{requestNo}</span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="accounting-box accounting-box--commuting">
+                <div className="accounting-box-title">通勤手当</div>
+                <div className="accounting-row">
+                  <span className="accounting-formula">
+                    1出勤＠
+                    <span className="accounting-field accounting-field--commuting">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="通勤手当"
+                        className="accounting-input"
+                        value={commutingAllowanceStr}
+                        onChange={(e) => setCommutingAllowanceStr(e.target.value)}
+                      />
+                      <span className="print-text" data-formatted-print="true">
+                        {parsedCommutingAllowance.toLocaleString('ja-JP')}
+                      </span>
+                    </span>
+                    円 × 勤務日数
+                    <span className="accounting-field accounting-field--days" data-testid="accounting-working-days">
+                      {workingDays}
+                    </span>
+                    日 ＝
+                    <span
+                      className="accounting-field accounting-field--commuting-total"
+                      data-testid="accounting-commuting-total"
                     >
-                      {label}
-                    </button>
-                  ))}
-                </span>
-              </div>
-              <div className="accounting-row accounting-row--aligned">
-                <span className="aligned-tax">
-                  源泉所得税額
-                  <span className="accounting-field accounting-field--tax" data-testid="accounting-withholding-tax">
-                    {withholdingTax.toLocaleString('ja-JP')}
+                      {commutingAllowanceTotal.toLocaleString('ja-JP')}
+                    </span>
+                    円
                   </span>
-                  円
-                </span>
-              </div>
-              <div className="accounting-row accounting-row--aligned">
-                <span className="aligned-pay">
-                  差引支給額
-                  <span className="accounting-field accounting-field--net" data-testid="accounting-net-pay">
-                    {netPay.toLocaleString('ja-JP')}
-                  </span>
-                  円
-                </span>
-                <span className="request-no">
-                  執行依頼書№
-                  <span className="accounting-field accounting-field--reqno">
-                    <input
-                      type="text"
-                      aria-label="執行依頼書№"
-                      className="accounting-input accounting-input--text"
-                      value={requestNo}
-                      onChange={(e) => setRequestNo(e.target.value)}
-                    />
-                    <span className="print-text">{requestNo}</span>
-                  </span>
-                </span>
+                </div>
               </div>
             </div>
           </div>
