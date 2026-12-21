@@ -40,6 +40,9 @@ class WorkingHoursReportAccounting(BaseModel):
     tax_category: Literal["monthly_ko", "monthly_otsu", "daily_hei"]
     withholding_tax: int
     net_pay: int
+    commuting_allowance: int = 0
+    working_days: int = 0
+    commuting_allowance_total: int = 0
     overtime_warning_dates: list[str] = Field(default_factory=list)
 
 

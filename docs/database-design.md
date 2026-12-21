@@ -35,6 +35,7 @@
 | `department`        | TEXT          | NULL                          | 所属                         |
 | `worker_id`         | TEXT          | NULL                          | 従業員ID                     |
 | `hourly_wage`       | INTEGER       | NULL                          | 個別時給単価（円、未設定時はシステム設定値を使用） |
+| `commuting_allowance` | INTEGER     | NULL                          | 1出勤あたりの通勤手当（円、未設定時は 0 円扱い） |
 | `tax_category`      | TEXT          | NOT NULL, DEFAULT 'monthly_ko', CHECK(tax_category IN ('monthly_ko','monthly_otsu','daily_hei')) | 源泉徴収税区分（月甲/月乙/日丙） |
 | `email`             | TEXT          | NOT NULL, UNIQUE              | ログイン用メールアドレス     |
 | `password_hash`     | TEXT          | NOT NULL                      | bcrypt ハッシュ              |

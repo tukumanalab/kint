@@ -58,6 +58,7 @@ class UserCreateRequest(BaseModel):
     department: str | None = None
     worker_id: str | None = None
     hourly_wage: int | None = Field(default=None, ge=0, le=100000)
+    commuting_allowance: int | None = Field(default=None, ge=0, le=100000)
     tax_category: TaxCategory = "monthly_ko"
     email: EmailStr
     role: Literal["admin", "employee"]
@@ -117,6 +118,7 @@ class UserPatchRequest(BaseModel):
     department: str | None = None
     worker_id: str | None = None
     hourly_wage: int | None = Field(default=None, ge=0, le=100000)
+    commuting_allowance: int | None = Field(default=None, ge=0, le=100000)
     tax_category: TaxCategory | None = None
     email: EmailStr | None = None
     role: Literal["admin", "employee"] | None = None
@@ -172,6 +174,7 @@ class UserPatchRequest(BaseModel):
                 )
             )
             and "hourly_wage" not in self.model_fields_set
+            and "commuting_allowance" not in self.model_fields_set
         ):
             raise ValueError("更新するフィールドを 1 つ以上指定してください")
         return self
@@ -187,6 +190,7 @@ class UserResponse(BaseModel):
     department: str | None = None
     worker_id: str | None = None
     hourly_wage: int | None = None
+    commuting_allowance: int | None = None
     tax_category: TaxCategory = "monthly_ko"
     email: str
     role: Literal["admin", "employee"]

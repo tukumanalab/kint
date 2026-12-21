@@ -634,6 +634,7 @@ sequenceDiagram
    - 支給額 (`gross_pay`): `単価 × total_requested_work_hours`（1円未満は四捨五入・50銭以上切上げ）。
    - 源泉所得税額 (`withholding_tax`): ユーザーの `tax_category`（`monthly_ko` / `monthly_otsu` / `daily_hei`）に基づき、令和8年分（2026年〜）国税庁 給与所得の源泉徴収税額表（扶養0人基準・電算機計算の特例）で算出（`daily_hei` は日別支給額ごとに計算して合算）。
    - 差引支給額 (`net_pay`): `max(0, gross_pay - withholding_tax)`。
+   - 通勤手当 (`commuting_allowance` / `working_days` / `commuting_allowance_total`): ユーザーの `commuting_allowance`（1出勤あたり、未設定時は `0` 円）× 月次サマリーと一致する `working_days`（同日複数打刻は1日として集計）を算出する。非課税・別枠扱いとし、`gross_pay`・`withholding_tax`・`net_pay` には合算しない。
    - 7時間超警告 (`overtime_warning_dates`): 1日の実働合計が 420 分（7時間）を超える日がある場合、該当日ラベル一覧を返し、プレビュー画面上で経理課への事前連絡を促す注意バナー（印刷非表示）を表示する。
 
 ---

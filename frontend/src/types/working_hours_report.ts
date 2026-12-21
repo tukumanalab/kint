@@ -28,6 +28,9 @@ export interface WorkingHoursReportAccounting {
   tax_category: TaxCategory;
   withholding_tax: number;
   net_pay: number;
+  commuting_allowance: number;
+  working_days: number;
+  commuting_allowance_total: number;
   overtime_warning_dates: string[];
 }
 

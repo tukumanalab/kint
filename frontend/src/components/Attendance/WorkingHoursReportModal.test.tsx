@@ -43,6 +43,9 @@ const baseReport: WorkingHoursReportResponse = {
     tax_category: 'monthly_ko',
     withholding_tax: 0,
     net_pay: 12800,
+    commuting_allowance: 500,
+    working_days: 2,
+    commuting_allowance_total: 1000,
     overtime_warning_dates: [],
   },
 };
@@ -58,6 +61,8 @@ describe('WorkingHoursReportModal', () => {
     render(<WorkingHoursReportModal token="tok" yearMonth="2026-07" userId="emp-1" onClose={vi.fn()} />);
 
     const wageInput = await screen.findByLabelText('単価');
+    expect(screen.getByText('支給金額の計算')).toBeInTheDocument();
+    expect(screen.getByText('通勤手当')).toBeInTheDocument();
     expect((wageInput as HTMLInputElement).value).toBe('1280');
     expect(screen.getByTestId('accounting-hours').textContent).toBe('10.0');
     expect(screen.getByTestId('accounting-gross-pay').textContent).toBe('12,800');
@@ -84,6 +89,18 @@ describe('WorkingHoursReportModal', () => {
     const reqNoInput = screen.getByLabelText('執行依頼書№') as HTMLInputElement;
     fireEvent.change(reqNoInput, { target: { value: 'REQ-2026-001' } });
     expect(reqNoInput.value).toBe('REQ-2026-001');
+
+    // 通勤手当の初期表示と一時編集（支給額・税額・差引支給額には影響しない）
+    const commutingInput = screen.getByLabelText('通勤手当') as HTMLInputElement;
+    expect(commutingInput.value).toBe('500');
+    expect(screen.getByTestId('accounting-working-days').textContent).toBe('2');
+    expect(screen.getByTestId('accounting-commuting-total').textContent).toBe('1,000');
+
+    fireEvent.change(commutingInput, { target: { value: '800' } });
+    expect(screen.getByTestId('accounting-commuting-total').textContent).toBe('1,600');
+    expect(screen.getByTestId('accounting-gross-pay').textContent).toBe('15,000');
+    expect(screen.getByTestId('accounting-withholding-tax').textContent).toBe('459');
+    expect(screen.getByTestId('accounting-net-pay').textContent).toBe('14,541');
   });
 
   it('1日実働7時間超の日がある場合に警告バナーを表示する', async () => {
