@@ -112,9 +112,13 @@ async def test_stale_open_attendance_not_linked_to_punch(
     await session.commit()
 
     # 2. 現在時刻で打刻を実行
+    from kint.services.punch_device import PunchDeviceService
+
+    device_token = PunchDeviceService.create_device_token("test-device").device_token
     now = datetime.now(tz=UTC)
     punch_resp = await client.post(
         "/api/v1/punches",
+        headers={"X-Punch-Device-Token": device_token},
         json={
             "user_id": "emp3",
             "device_id": "web-browser",

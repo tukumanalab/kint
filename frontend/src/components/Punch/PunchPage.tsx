@@ -198,7 +198,8 @@ export function PunchPage({ displaySeconds = 30 }: PunchPageProps) {
     setUserSearchError(null);
 
     const timerId = window.setTimeout(() => {
-      searchPunchUsers(query)
+      const deviceToken = localStorage.getItem('kint_punch_device_token');
+      searchPunchUsers(query, deviceToken)
         .then((response) => {
           if (searchRequestRef.current !== requestId) return;
           setUserCandidates(response.users);
@@ -241,14 +242,14 @@ export function PunchPage({ displaySeconds = 30 }: PunchPageProps) {
     setUserSearchError(null);
   }
 
-  /** user_id フォールバック打刻 */
+  /** カード忘れフォールバック打刻 */
   async function handleFallbackPunch(e: React.FormEvent) {
     e.preventDefault();
     void initAudio();
 
     if (!fallback.selectedUser || !fallback.reason.trim()) return;
     const resp = await executePunch({
-      user_id: fallback.selectedUser.id,
+      user_selection_token: fallback.selectedUser.selection_token,
       reason: fallback.reason.trim(),
       device_id: DEVICE_ID,
       occurred_at: new Date().toISOString(),
@@ -542,7 +543,7 @@ export function PunchPage({ displaySeconds = 30 }: PunchPageProps) {
                     aria-describedby="userSearchHint"
                   />
                   <p id="userSearchHint" className="form-hint">
-                    表示名・氏名・ユーザー ID の一部で検索できます。
+                    氏名または表示名の一部で検索できます。
                   </p>
                   {fallback.selectedUser && (
                     <p className="selected-user" role="status">
@@ -560,19 +561,12 @@ export function PunchPage({ displaySeconds = 30 }: PunchPageProps) {
                       {userCandidates.length > 0 ? (
                         userCandidates.map((user) => (
                           <button
-                            key={user.id}
+                            key={user.selection_token}
                             type="button"
                             className="user-candidate"
                             onClick={() => handleSelectUser(user)}
                           >
-                            <span className="user-candidate__name">
-                              {user.full_name} {user.name_kana ? `(${user.name_kana})` : ''}
-                            </span>
-                            <span className="user-candidate__meta">
-                              {user.department ? `${user.department} | ` : ''}
-                              {user.worker_id ? `従業員ID: ${user.worker_id} | ` : ''}
-                              {user.name} ({user.id})
-                            </span>
+                            <span className="user-candidate__name">{user.full_name}</span>
                           </button>
                         ))
                       ) : (
@@ -615,13 +609,7 @@ export function PunchPage({ displaySeconds = 30 }: PunchPageProps) {
 }
 
 function formatUserLabel(user: PunchUserCandidate): string {
-  const meta = [
-    user.name_kana ? `カナ: ${user.name_kana}` : null,
-    user.department ? `所属: ${user.department}` : null,
-    user.worker_id ? `従業員ID: ${user.worker_id}` : null,
-    `ID: ${user.id}`,
-  ].filter(Boolean).join(' / ');
-  return `${user.full_name} (${meta})`;
+  return user.full_name;
 }
 
 function formatDateTime(isoString: string): string {

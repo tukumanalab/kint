@@ -44,3 +44,23 @@ async def get_current_user(
         )
 
     return user
+
+
+def require_punch_device(
+    x_punch_device_token: str | None = Header(default=None, alias="X-Punch-Device-Token"),
+) -> str | None:
+    """打刻端末トークンを検証し、端末名を返す。未指定・無効なら KintUnauthorizedError。"""
+    from kint.services.punch_device import PunchDeviceService
+
+    if not x_punch_device_token:
+        raise KintUnauthorizedError(
+            code="DEVICE_TOKEN_REQUIRED",
+            message="打刻端末トークンが必要です",
+        )
+    result = PunchDeviceService.verify_device_token(x_punch_device_token)
+    if not result.valid:
+        raise KintUnauthorizedError(
+            code="DEVICE_TOKEN_INVALID",
+            message="打刻端末トークンが無効です",
+        )
+    return result.name

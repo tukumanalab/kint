@@ -107,3 +107,32 @@ class TestPunchDeviceVerify:
         verify_data = verify_resp.json()
         assert verify_data["valid"] is False
         assert verify_data["name"] is None
+
+
+class TestPunchRequiresDeviceToken:
+    async def test_punch_without_device_token_returns_401(self, client: AsyncClient) -> None:
+        """打刻端末トークン未指定の POST /api/v1/punches は 401 を返す。"""
+        resp = await client.post(
+            "/api/v1/punches",
+            json={
+                "card_idm": "0123456789ABCDEF",
+                "device_id": "web-browser",
+                "occurred_at": "2026-05-15T09:00:00Z",
+            },
+        )
+        assert resp.status_code == 401
+        assert resp.json()["code"] == "DEVICE_TOKEN_REQUIRED"
+
+    async def test_punch_with_invalid_device_token_returns_401(self, client: AsyncClient) -> None:
+        """無効な打刻端末トークンの POST /api/v1/punches は 401 を返す。"""
+        resp = await client.post(
+            "/api/v1/punches",
+            headers={"X-Punch-Device-Token": "invalid_jwt_token_format"},
+            json={
+                "card_idm": "0123456789ABCDEF",
+                "device_id": "web-browser",
+                "occurred_at": "2026-05-15T09:00:00Z",
+            },
+        )
+        assert resp.status_code == 401
+        assert resp.json()["code"] == "DEVICE_TOKEN_INVALID"

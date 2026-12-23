@@ -1,3 +1,4 @@
+import hmac
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
@@ -172,7 +173,7 @@ async def register(
     is_admin = (
         bool(body.admin_password)
         and bool(settings.admin_password)
-        and body.admin_password == settings.admin_password
+        and hmac.compare_digest(body.admin_password, settings.admin_password)
     )
     display_name = claims.get("name") or email.split("@")[0]
     user = User(

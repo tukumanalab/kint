@@ -8,9 +8,10 @@ export interface PunchRequestByCard {
   confirm_no_overtime?: boolean;
 }
 
-/** user_id（カード忘れ）による打刻リクエスト */
+/** user_selection_token または user_id（カード忘れ）による打刻リクエスト */
 export interface PunchRequestByUserId {
-  user_id: string;
+  user_selection_token?: string;
+  user_id?: string;
   reason: string;
   device_id: string;
   occurred_at: string;
@@ -49,12 +50,8 @@ export interface PunchResponse {
 }
 
 export interface PunchUserCandidate {
-  id: string;
-  name: string;
+  selection_token: string;
   full_name: string;
-  name_kana?: string | null;
-  department?: string | null;
-  worker_id?: string | null;
 }
 
 export interface PunchUserCandidateListResponse {

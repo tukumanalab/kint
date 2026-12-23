@@ -164,17 +164,17 @@ class TestAttendanceCorrectionNotification:
 
 class TestPunchNotification:
     async def test_punch_returns_has_unread_notifications(
-        self, client: AsyncClient, session: object
+        self, client: AsyncClient, session: object, device_headers: dict[str, str]
     ) -> None:
         """未読通知がある場合、打刻レスポンスに has_unread_notifications: true が含まれること。"""
         user = await _create_user(session)
         user_token = await _login()
 
-        # 打刻機トークン認証は一旦通すためにダミーの device_id を指定
         # 未読なし状態での打刻
         now = datetime.now(tz=UTC)
         resp1 = await client.post(
             "/api/v1/punches",
+            headers=device_headers,
             json={
                 "device_id": "test_device",
                 "occurred_at": now.isoformat(),
@@ -198,6 +198,7 @@ class TestPunchNotification:
         # 未読あり状態での打刻 (退勤打刻になる)
         resp2 = await client.post(
             "/api/v1/punches",
+            headers=device_headers,
             json={
                 "device_id": "test_device",
                 "occurred_at": (now + timedelta(seconds=10)).isoformat(),
@@ -217,6 +218,7 @@ class TestPunchNotification:
         # 既読後の打刻 (5分以内の退勤になるため削除されるか、時間をずらして出勤打刻にする)
         resp3 = await client.post(
             "/api/v1/punches",
+            headers=device_headers,
             json={
                 "device_id": "test_device",
                 "occurred_at": (now + timedelta(minutes=10)).isoformat(),

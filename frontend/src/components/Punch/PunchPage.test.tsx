@@ -11,6 +11,7 @@ vi.mock('../../utils/browser', () => ({ isWebUSBSupported: vi.fn(() => true) }))
 describe('PunchPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     vi.spyOn(faceApi, 'getFacePunchConfig').mockResolvedValue({
       enabled: false,
       countdown_seconds: 3,
@@ -28,9 +29,10 @@ describe('PunchPage', () => {
   });
 
   it('表示名または氏名で検索して候補選択後に打刻できる', async () => {
+    localStorage.setItem('kint_punch_device_token', 'test-device-token');
     vi.spyOn(punchApi, 'searchPunchUsers').mockResolvedValue({
       users: [
-        { id: 'user-001', name: 'taro', full_name: '山田 太郎' },
+        { selection_token: 'tok-user-001', full_name: '山田 太郎' },
       ],
     });
     vi.spyOn(punchApi, 'postPunch').mockResolvedValue({
@@ -50,10 +52,13 @@ describe('PunchPage', () => {
     fireEvent.change(screen.getByLabelText(/ユーザー検索/), { target: { value: '山田' } });
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /山田 太郎/ })).toBeInTheDocument();
+      expect(punchApi.searchPunchUsers).toHaveBeenCalledWith('山田', 'test-device-token');
+      const candidateBtn = screen.getByRole('button', { name: '山田 太郎' });
+      expect(candidateBtn).toBeInTheDocument();
+      expect(candidateBtn.textContent).toBe('山田 太郎');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /山田 太郎/ }));
+    fireEvent.click(screen.getByRole('button', { name: '山田 太郎' }));
     fireEvent.change(screen.getByLabelText(/打刻理由/), {
       target: { value: 'カード忘れのため' },
     });
@@ -62,10 +67,10 @@ describe('PunchPage', () => {
     await waitFor(() => {
       expect(punchApi.postPunch).toHaveBeenCalledWith(
         expect.objectContaining({
-          user_id: 'user-001',
+          user_selection_token: 'tok-user-001',
           reason: 'カード忘れのため',
         }),
-        null
+        'test-device-token'
       );
     });
   });
@@ -86,7 +91,7 @@ describe('PunchPage', () => {
 
   it('出勤打刻（check_in）成功時に丸め後の勤務出勤時刻が表示されること（シフトがある場合）', async () => {
     vi.spyOn(punchApi, 'searchPunchUsers').mockResolvedValue({
-      users: [{ id: 'user-001', name: 'taro', full_name: '山田 太郎' }],
+      users: [{ selection_token: 'tok-user-001', full_name: '山田 太郎' }],
     });
     vi.spyOn(punchApi, 'postPunch').mockResolvedValue({
       status: 'completed',
@@ -128,7 +133,7 @@ describe('PunchPage', () => {
 
   it('出勤打刻（check_in）成功時に丸められた勤務出勤時刻が表示されること（シフトがない場合）', async () => {
     vi.spyOn(punchApi, 'searchPunchUsers').mockResolvedValue({
-      users: [{ id: 'user-001', name: 'taro', full_name: '山田 太郎' }],
+      users: [{ selection_token: 'tok-user-001', full_name: '山田 太郎' }],
     });
     vi.spyOn(punchApi, 'postPunch').mockResolvedValue({
       status: 'completed',
@@ -170,7 +175,7 @@ describe('PunchPage', () => {
 
   it('退勤打刻（check_out）成功時に今回の勤務時間と本日の合計勤務時間が表示されること', async () => {
     vi.spyOn(punchApi, 'searchPunchUsers').mockResolvedValue({
-      users: [{ id: 'user-001', name: 'taro', full_name: '山田 太郎' }],
+      users: [{ selection_token: 'tok-user-001', full_name: '山田 太郎' }],
     });
     vi.spyOn(punchApi, 'postPunch').mockResolvedValue({
       status: 'completed',

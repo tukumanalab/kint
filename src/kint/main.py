@@ -1,6 +1,7 @@
 """FastAPI アプリケーションエントリーポイント。"""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,9 @@ app = FastAPI(
     title="Kint Attendance API",
     version="1.0.0",
     description="Kint NFC勤怠管理システムの API",
+    docs_url="/docs" if _app_settings.debug else None,
+    redoc_url="/redoc" if _app_settings.debug else None,
+    openapi_url="/openapi.json" if _app_settings.debug else None,
 )
 
 _DEFAULT_ADMIN_ID = "manager"
@@ -206,12 +210,22 @@ async def health() -> dict[str, str]:
 # ------------------------------------------------------------------
 
 
+_JWT_PATTERN = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
+
+
 @app.post("/")
 async def google_oauth_callback(credential: str = Form(...)) -> HTMLResponse:
     """Google OAuth2 redirect モードのコールバック。form_post で受け取った credential を
     sessionStorage に保存して SPA ルートへリダイレクトする。
     """
-    safe_credential = json.dumps(credential)
+    if not _JWT_PATTERN.fullmatch(credential):
+        raise KintBadRequestError(code="INVALID_CREDENTIAL", message="不正な認証情報です")
+    safe_credential = (
+        json.dumps(credential)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
     html = (
         '<!DOCTYPE html><html><head><meta charset="utf-8"><script>\n'
         f"sessionStorage.setItem('google_credential',{safe_credential});\n"

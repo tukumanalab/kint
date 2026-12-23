@@ -46,6 +46,15 @@ async def client(session):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture
+def device_headers() -> dict[str, str]:
+    """テスト用の有効な打刻端末トークンヘッダーを返す。"""
+    from kint.services.punch_device import PunchDeviceService
+
+    token = PunchDeviceService.create_device_token("test-device").device_token
+    return {"X-Punch-Device-Token": token}
+
+
 @pytest.fixture(autouse=True)
 def clear_punch_cache():
     """テスト実行ごとに最終打刻時刻のメモリキャッシュをクリアする。"""

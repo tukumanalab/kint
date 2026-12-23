@@ -299,6 +299,9 @@ cp .env.example .env
   - セキュリティと運用の簡便化のため、登録された端末のみ打刻ページ（未ログイン用待ち受け画面）を開くことができます。
   - データベースに端末情報は保存しません。代わりに、管理者が端末を登録する際にバックエンドが署名した長期有効な **Device Punch Token (JWT)** を発行し、ブラウザの `localStorage` に保存します。
   - バックエンドは `X-Punch-Device-Token` ヘッダーから受け取ったトークンの署名が正しいか（管理者が作成した有効なトークンか）を検証するだけでデバイスを特定・許可します。
+  - 打刻系 API（`GET /api/v1/punches/users`, `POST /api/v1/punches`, `GET /api/v1/face-punch/config`, `POST /api/v1/face-punch/identify`）はすべて `X-Punch-Device-Token` ヘッダーが必須です（未指定・無効は 401）。
+  - カード忘れ打刻の候補検索（`GET /api/v1/punches/users`）は LIKE ワイルドカードをエスケープし、検索対象は氏名・ふりがな・表示名のみ、返却項目は `full_name`（氏名）と短命・不透明な `selection_token`（10分有効、メールアドレス非含有）のみに制限します。
+  - 本番 Nginx（`nginx/kint.conf` + `nginx/kint-limits.conf`）では、打刻系 API（`/api/v1/punches*`, `/api/v1/face-punch/*`）を学内ネットワーク（`133.2.0.0/16`）およびローカルホスト限定とし、レート制限を適用します。また本番（`DEBUG=false`）では `/docs`, `/redoc`, `/openapi.json` を無効化し Nginx でも公開しません。
 - **画面遷移の制御**:
   - 一般ユーザー (employee) でログインしている場合は従業員向け画面が表示され、「打刻」への導線はありません。打刻ページの URL に直接アクセスされた場合は、従業員向け画面の「ホーム」に切り替わります。
   - 初めてその端末で打刻を開いた場合（未登録状態）は、「未登録の端末です」というエラー画面と、管理者ログインへの導線が表示されます。

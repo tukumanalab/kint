@@ -87,7 +87,17 @@ location = /kint/ {
 
 # 3. バックエンド API および Swagger UI / OpenAPI のプロキシ設定
 location /api/ {
-    proxy_pass http://127.0.0.1:8000/api/;
+# 打刻・カード忘れ候補検索 API（学内ネットワーク限定 + レート制限）
+location ^~ /api/v1/punches {
+    allow 133.2.0.0/16;
+    allow 127.0.0.1;
+    allow ::1;
+    deny all;
+
+    limit_req zone=kint_punch burst=20 nodelay;
+    limit_req_status 429;
+
+    proxy_pass http://127.0.0.1:8000;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection 'upgrade';
@@ -97,30 +107,39 @@ location /api/ {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 
-location /docs {
-    proxy_pass http://127.0.0.1:8000/docs;
+# 顔認証打刻 API（学内ネットワーク限定 + レート制限）
+location ^~ /api/v1/face-punch/ {
+    allow 133.2.0.0/16;
+    allow 127.0.0.1;
+    allow ::1;
+    deny all;
+
+    limit_req zone=kint_punch burst=20 nodelay;
+    limit_req_status 429;
+
+    proxy_pass http://127.0.0.1:8000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 
-location /redoc {
-    proxy_pass http://127.0.0.1:8000/redoc;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-
-location /openapi.json {
-    proxy_pass http://127.0.0.1:8000/openapi.json;
+location ^~ /api/ {
+    proxy_pass http://127.0.0.1:8000/api/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
+> [!NOTE]
+> レート制限ゾーン定義として `nginx/kint-limits.conf` を `/etc/nginx/conf.d/kint-limits.conf` に配置してください。また本番環境（`DEBUG=false`）では `/docs`, `/redoc`, `/openapi.json` は FastAPI 側でも無効化され、Nginx からもプロキシしません。
 
 ### 3.2 設定ファイルの適用とインクルード
 任意のデプロイパスを指定して配置する場合、リポジトリにある `nginx/kint.conf` の `/kint` というパス文字列を `sed` コマンドで置換して適用します。

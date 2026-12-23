@@ -2,6 +2,7 @@
 
 import calendar
 import csv
+import hmac
 import io
 import logging
 import math
@@ -199,6 +200,22 @@ class PunchService:
             )
         return user
 
+    async def _get_user_by_selection_token(self, token: str) -> User:
+        """カード忘れ打刻の候補選択トークンからユーザーを返す。"""
+        from kint.services.punch_device import PunchDeviceService
+
+        target_ref = PunchDeviceService.verify_punch_user_selection_token(token)
+        result = await self.session.execute(
+            select(User).where(User.is_active == 1, User.role == "employee")
+        )
+        for user in result.scalars().all():
+            if hmac.compare_digest(PunchDeviceService.opaque_user_ref(user.id), target_ref):
+                return user
+        raise KintNotFoundError(
+            code="USER_NOT_FOUND",
+            message="ユーザーが見つかりません",
+        )
+
     async def _get_attendance_for_date(self, user_id: str, work_date: date) -> Attendance | None:
         """指定日の最新勤怠レコードを返す。存在しない場合は None。"""
         result = await self.session.execute(
@@ -366,6 +383,10 @@ class PunchService:
             user = await self._get_user_by_user_id(face_user_id)
             source = "webcam_face"
             method = "face"
+        elif request.user_selection_token is not None:
+            user = await self._get_user_by_selection_token(request.user_selection_token)
+            source = "web_user_id"
+            method = "user_id"
         else:
             # user_id は model_validator で None でないことが保証される
             user = await self._get_user_by_user_id(request.user_id)  # type: ignore[arg-type]

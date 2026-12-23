@@ -124,8 +124,12 @@ async def test_locked_month_restrictions(session: AsyncSession, client: AsyncCli
     assert resp.json()["code"] == "ATTENDANCE_LOCKED"
 
     # 2. ロック期間中の新規打刻 (PUNCH) が動作しないこと
+    from kint.services.punch_device import PunchDeviceService
+
+    device_token = PunchDeviceService.create_device_token("test-device").device_token
     resp = await client.post(
         "/api/v1/punches",
+        headers={"X-Punch-Device-Token": device_token},
         json={
             "device_id": "test_device",
             "user_id": "empuser",

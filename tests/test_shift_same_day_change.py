@@ -80,8 +80,12 @@ async def _add_shift(
 
 
 async def _punch(client: AsyncClient, at: datetime, **extra: object) -> dict:
+    from kint.services.punch_device import PunchDeviceService
+
+    device_token = PunchDeviceService.create_device_token("test-device").device_token
     resp = await client.post(
         "/api/v1/punches",
+        headers={"X-Punch-Device-Token": device_token},
         json={
             "card_idm": CARD_IDM,
             "device_id": "web-browser",

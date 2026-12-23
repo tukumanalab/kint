@@ -35,6 +35,7 @@ from kint.schemas.user import (
 )
 from kint.schemas.user_backup import CardBackupSchema, ImportErrorItem, UserBackupSchema
 from kint.services.mailer import MailAdapter
+from kint.services.punch_device import PunchDeviceService
 
 _MIN_ACTIVE_ADMINS = 1
 
@@ -73,24 +74,22 @@ class UserService:
     async def search_punch_candidates(
         self, query: str, limit: int = 10
     ) -> PunchUserCandidateListResponse:
-        """カード忘れ打刻で使う公開ユーザー候補を返す。"""
+        """カード忘れ打刻で使うユーザー候補（氏名と短命の選択トークンのみ）を返す。"""
         normalized = query.strip()
         if not normalized:
             return PunchUserCandidateListResponse(users=[])
 
-        pattern = f"%{normalized}%"
+        escaped = normalized.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
         result = await self.session.execute(
             select(User)
             .where(
                 User.is_active == 1,
                 User.role == "employee",
                 or_(
-                    User.id.ilike(pattern),
-                    User.name.ilike(pattern),
-                    User.full_name.ilike(pattern),
-                    User.name_kana.ilike(pattern),
-                    User.department.ilike(pattern),
-                    User.worker_id.ilike(pattern),
+                    User.full_name.ilike(pattern, escape="\\"),
+                    User.name_kana.ilike(pattern, escape="\\"),
+                    User.name.ilike(pattern, escape="\\"),
                 ),
             )
             .order_by(User.full_name, User.name, User.id)
@@ -98,7 +97,13 @@ class UserService:
         )
         users = result.scalars().all()
         return PunchUserCandidateListResponse(
-            users=[PunchUserCandidate.model_validate(user) for user in users]
+            users=[
+                PunchUserCandidate(
+                    selection_token=PunchDeviceService.create_punch_user_selection_token(user.id),
+                    full_name=user.full_name,
+                )
+                for user in users
+            ]
         )
 
     async def create_user(self, data: UserCreateRequest) -> UserResponse:

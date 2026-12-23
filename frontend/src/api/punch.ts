@@ -39,9 +39,17 @@ export async function postPunch(payload: PunchRequest, deviceToken?: string | nu
   });
 }
 
-export async function searchPunchUsers(query: string): Promise<PunchUserCandidateListResponse> {
+export async function searchPunchUsers(
+  query: string,
+  deviceToken?: string | null,
+): Promise<PunchUserCandidateListResponse> {
   const params = new URLSearchParams({ q: query });
+  const headers: Record<string, string> = {};
+  if (deviceToken) {
+    headers['X-Punch-Device-Token'] = deviceToken;
+  }
   return request<PunchUserCandidateListResponse>(`/punches/users?${params.toString()}`, {
     method: 'GET',
+    headers,
   });
 }

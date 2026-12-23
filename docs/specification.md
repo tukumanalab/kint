@@ -412,13 +412,16 @@
 - POST /api/v1/settings/database/restore
 
 ### 6-2. 打刻リクエスト
+- 認証要件: `GET /api/v1/punches/users` および `POST /api/v1/punches` はいずれも有効な `X-Punch-Device-Token` ヘッダーが必須（未指定・無効は 401）。本番 Nginx では学内ネットワーク（`133.2.0.0/16`）からのアクセスのみ許可する。
 - oneOf 条件:
   - card_idm + device_id + occurred_at
-  - user_id + reason + device_id + occurred_at
+  - user_selection_token + reason + device_id + occurred_at（候補検索で発行された10分有効の不透明トークン）
+  - user_id + reason + device_id + occurred_at（互換用）
   - face_match_token + device_id + occurred_at（顔認証打刻で発行された60秒有効のトークン）
 - カード忘れ打刻の候補検索:
-  - GET /api/v1/punches/users?q=<表示名/氏名/ユーザーIDの一部>
-  - 返却対象はアクティブユーザーのみとし、候補から選択した user_id を打刻に利用する。
+  - GET /api/v1/punches/users?q=<氏名/ふりがな/表示名の一部>
+  - LIKE ワイルドカード（`%`, `_`, `\`）はエスケープしてリテラル検索する。
+  - 返却対象は有効な従業員（`role=employee`）のみとし、レスポンスは `full_name`（氏名）と短命・不透明な `selection_token`（メールアドレス・学籍番号・所属等を含まない）のみを返す。
 
 ### 6-3. エラー仕様
 - 401: 認証失敗

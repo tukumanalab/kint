@@ -641,15 +641,21 @@ paths:
       tags: [Punch]
       summary: カード忘れ打刻向けユーザー候補検索
       description: >-
-        表示名・氏名・ユーザーIDの一部で、カード忘れ打刻用の候補ユーザーを検索します。
-        返却対象は有効ユーザーのみです。
-        このエンドポイントは認証不要です（ログインなしで候補検索できます）。
+        氏名・ふりがな・表示名の一部で、カード忘れ打刻用の候補ユーザーを検索します。
+        LIKE ワイルドカード（`%`, `_`, `\`）はエスケープしてリテラル検索します。
+        返却対象は有効な従業員のみとし、氏名（full_name）と短命・不透明な選択トークン（selection_token、10分有効）のみを返します。
+        有効な打刻端末トークン（X-Punch-Device-Token）が必須です。
       security: []
       parameters:
+        - in: header
+          name: X-Punch-Device-Token
+          required: true
+          schema:
+            type: string
         - in: query
           name: q
           required: true
-          description: 検索キーワード（表示名/氏名/ユーザーIDの部分一致）
+          description: 検索キーワード（氏名/ふりがな/表示名の部分一致）
           schema:
             type: string
             minLength: 1
@@ -661,6 +667,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PunchUserCandidateListResponse'
+        '401':
+          description: 打刻端末トークン未指定または無効
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: クエリ不備
           content:
@@ -671,13 +683,13 @@ paths:
   /punches:
     post:
       tags: [Punch]
-      summary: Web アプリから打刻を登録（WebUSB NFC または user_id）
+      summary: Web アプリから打刻を登録（WebUSB NFC / 顔認証 / カード忘れ）
       description: >-
-        通常は WebUSB 経由で取得した card_idm で打刻します。カード忘れ時は候補検索で選択した user_id での打刻を許可します。
-        user_id 打刻時は reason を必須とします。
+        通常は WebUSB 経由で取得した card_idm または顔認証トークンで打刻します。
+        カード忘れ時は候補検索で取得した user_selection_token（または互換用の user_id）と reason で打刻します。
         出勤判定時にシフト外の場合は、即時確定せず `status=requires_confirmation` を返します。
         その場合は `confirm=true` を付与して再送することで出勤を確定できます。
-        このエンドポイントは認証不要です（ログインなしで打刻できます）。
+        有効な打刻端末トークン（X-Punch-Device-Token）が必須です。
       security: []
       parameters:
         - in: header
@@ -687,7 +699,7 @@ paths:
             type: string
         - in: header
           name: X-Punch-Device-Token
-          required: false
+          required: true
           schema:
             type: string
       requestBody:
@@ -1924,18 +1936,22 @@ components:
       required: [device_id, occurred_at]
       oneOf:
         - required: [card_idm]
+        - required: [user_selection_token, reason]
         - required: [user_id, reason]
         - required: [face_match_token]
       properties:
         card_idm:
           type: string
           description: FeliCa の IDm
+        user_selection_token:
+          type: string
+          description: カード忘れ候補検索（GET /api/v1/punches/users）で発行された10分有効の不透明トークン
         user_id:
           type: string
-          description: カード忘れ時に使用するユーザーID
+          description: カード忘れ時に使用するユーザーID（互換用）
         reason:
           type: string
-          description: user_id 打刻時の理由
+          description: user_selection_token / user_id 打刻時の理由
           minLength: 1
         face_match_token:
           type: string
@@ -1988,14 +2004,11 @@ components:
 
     PunchUserCandidate:
       type: object
-      required: [id, name, full_name]
+      required: [selection_token, full_name]
       properties:
-        id:
+        selection_token:
           type: string
-          description: ユーザーID
-        name:
-          type: string
-          description: 表示名
+          description: 打刻送信用の短命・不透明トークン（10分有効、メールアドレス非含有）
         full_name:
           type: string
           description: 氏名
